@@ -1,5 +1,4 @@
-Hola. Ya tenemos integrado en GitHub el backend inicial de Arréglalo Ya. Ahora necesitamos que cada uno prepare su entorno local para que todos podamos trabajar sobre la misma versión del proyecto.
-
+Sistema finalizado.
 Les dejo los pasos para configurarlo:
 
 **1. Tener instaladas las herramientas**

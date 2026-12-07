@@ -29,9 +29,17 @@ FROM servicios s JOIN solicitudes_servicio q ON q.id=s.solicitud_id JOIN usuario
 LEFT JOIN resumen_financiero_servicio r ON r.servicio_id=s.id
 WHERE (($2='cliente' AND s.cliente_id=$1) OR ($2='trabajador' AND s.trabajador_id=$1)) ORDER BY s.id DESC LIMIT 100`,
   cotizaciones: `SELECT c.id,c.solicitud_id,c.trabajador_id,c.monto_estimado_total,c.estado,c.moneda,c.condiciones,
-s.titulo,s.estado AS estado_solicitud,s.cliente_id,u.nombre_completo AS trabajador
+c.enviada_en,s.titulo,s.estado AS estado_solicitud,s.cliente_id,u.nombre_completo AS trabajador,
+r.promedio AS reputacion_promedio,r.total AS reputacion_total
 FROM cotizaciones c JOIN solicitudes_servicio s ON s.id=c.solicitud_id JOIN usuarios u ON u.id=c.trabajador_id
-WHERE (($2='cliente' AND s.cliente_id=$1) OR ($2='trabajador' AND c.trabajador_id=$1)) ORDER BY c.id DESC LIMIT 100`,
+CROSS JOIN LATERAL (
+  SELECT ROUND(AVG(estrellas),2)::float8 AS promedio,COUNT(*)::int AS total
+  FROM calificaciones_trabajador WHERE trabajador_id=c.trabajador_id AND retirada_en IS NULL
+) r
+WHERE ($2='cliente' AND s.id IN (
+  SELECT id FROM solicitudes_servicio WHERE cliente_id=$1 ORDER BY id DESC LIMIT 100
+)) OR ($2='trabajador' AND c.trabajador_id=$1)
+ORDER BY c.id DESC LIMIT CASE WHEN $2='trabajador' THEN 100 END`,
   trabajadores: `SELECT p.usuario_id AS id,p.descripcion,p.zona_base_id,z.nombre AS zona,u.nombre_completo,
 COALESCE((SELECT json_agg(c.nombre) FROM trabajador_categorias tc JOIN categorias c ON c.id=tc.categoria_id WHERE tc.trabajador_id=p.usuario_id),'[]') AS especialidades
 FROM perfiles_trabajador p JOIN usuarios u ON u.id=p.usuario_id JOIN zonas z ON z.id=p.zona_base_id
@@ -65,9 +73,44 @@ ORDER BY r.id DESC
 LIMIT 100`,
   suspensiones: `SELECT id,estado,motivo,duracion_dias,inicia_en,termina_en,trabajador_id FROM suspensiones_trabajador WHERE trabajador_id=$1 ORDER BY id DESC LIMIT 100`,
   verificaciones: `SELECT v.id,v.estado,v.motivo_decision,u.nombre_completo,
-COALESCE((SELECT json_agg(json_build_object('id',d.id::text,'tipo',d.tipo_documento,'nombre',d.nombre_archivo)) FROM documentos_verificacion d WHERE d.solicitud_verificacion_id=v.id),'[]') AS documentos,
+COALESCE((SELECT json_agg(json_build_object(
+  'id',d.id::text,
+  'tipo',d.tipo_documento,
+  'nombre',d.nombre_archivo,
+  'fechaVencimiento',to_char(d.fecha_vencimiento,'YYYY-MM-DD'),
+  'estadoRevision',d.estado_revision,
+  'obligatorio',COALESCE(t.obligatorio,FALSE),
+  'diasRestantes',CASE WHEN d.fecha_vencimiento IS NULL THEN NULL ELSE (d.fecha_vencimiento - CURRENT_DATE) END,
+  'estadoVigencia',CASE
+    WHEN d.estado_vigencia='reemplazado' THEN 'reemplazado'
+    WHEN d.fecha_vencimiento IS NOT NULL AND d.fecha_vencimiento < CURRENT_DATE THEN 'vencido'
+    WHEN d.fecha_vencimiento IS NOT NULL AND d.fecha_vencimiento <= CURRENT_DATE + make_interval(days => COALESCE(t.dias_alerta_previa,15)) THEN 'por_vencer'
+    ELSE 'vigente'
+  END
+) ORDER BY d.id) FROM documentos_verificacion d LEFT JOIN tipos_documento_verificacion t ON t.tipo=d.tipo_documento WHERE d.solicitud_verificacion_id=v.id),'[]') AS documentos,
 COALESCE((SELECT json_agg(json_build_object('criterio',r.criterio,'resultado',r.resultado,'observaciones',r.observaciones)) FROM revisiones_verificacion r WHERE r.solicitud_verificacion_id=v.id),'[]') AS criterios
 FROM solicitudes_verificacion v JOIN usuarios u ON u.id=v.trabajador_id WHERE v.trabajador_id=$1 OR $2::boolean ORDER BY v.id DESC LIMIT 100`,
+  alertas_documentos: `SELECT d.id::text AS documento_id, v.trabajador_id::text, u.nombre_completo AS trabajador,
+d.tipo_documento, COALESCE(t.nombre, d.tipo_documento) AS nombre_tipo, d.nombre_archivo,
+COALESCE(t.obligatorio, FALSE) AS obligatorio, d.estado_revision,
+to_char(d.fecha_vencimiento, 'YYYY-MM-DD') AS fecha_vencimiento,
+CASE WHEN d.fecha_vencimiento IS NULL THEN NULL ELSE (d.fecha_vencimiento - CURRENT_DATE) END AS dias_restantes,
+CASE
+  WHEN d.fecha_vencimiento IS NOT NULL AND d.fecha_vencimiento < CURRENT_DATE THEN 'vencido'
+  WHEN d.fecha_vencimiento IS NOT NULL AND d.fecha_vencimiento <= CURRENT_DATE + make_interval(days => COALESCE(t.dias_alerta_previa, 15)) THEN 'por_vencer'
+  ELSE 'vigente'
+END AS estado_vigencia
+FROM documentos_verificacion d
+JOIN solicitudes_verificacion v ON v.id = d.solicitud_verificacion_id
+JOIN usuarios u ON u.id = v.trabajador_id
+LEFT JOIN tipos_documento_verificacion t ON t.tipo = d.tipo_documento
+WHERE d.estado_vigencia <> 'reemplazado'
+  AND (v.trabajador_id = $1 OR $2::boolean)
+  AND (
+    d.estado_revision = 'pendiente'
+    OR (d.fecha_vencimiento IS NOT NULL AND d.fecha_vencimiento <= CURRENT_DATE + make_interval(days => COALESCE(t.dias_alerta_previa, 15)))
+  )
+ORDER BY d.fecha_vencimiento ASC NULLS LAST, d.id DESC LIMIT 100`,
 };
 
 @Injectable()

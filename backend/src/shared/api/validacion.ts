@@ -62,10 +62,37 @@ export async function resultado<T>(operacion: Promise<T | undefined>): Promise<T
   return fila;
 }
 
+export function fechaCalendario(valor: unknown): string {
+  if (typeof valor !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+    throw new BadRequestException('Indica una fecha válida en formato AAAA-MM-DD.');
+  }
+  const instante = Date.parse(`${valor}T00:00:00.000Z`);
+  if (!Number.isFinite(instante) || new Date(instante).toISOString().slice(0, 10) !== valor) {
+    throw new BadRequestException('Indica una fecha valida en formato AAAA-MM-DD.');
+  }
+  return valor;
+}
+
 export function fechaFutura(valor: unknown): string {
   if (typeof valor !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?(?:Z|[+-]\d{2}:\d{2})$/.test(valor) ||
       !Number.isFinite(Date.parse(valor)) || Date.parse(valor) <= Date.now()) {
     throw new BadRequestException('Indica una fecha futura ISO 8601 con zona horaria.');
   }
   return new Date(valor).toISOString();
+}
+
+export function fechaCalendarioFutura(valor: unknown): string {
+  if (
+    typeof valor !== 'string' ||
+    !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(valor) ||
+    !Number.isFinite(Date.parse(valor)) ||
+    new Date(valor).toISOString().slice(0, 10) !== valor
+  ) {
+    throw new BadRequestException('Indica una fecha válida con formato AAAA-MM-DD.');
+  }
+  const hoy = new Date().toISOString().slice(0, 10);
+  if (valor <= hoy) {
+    throw new BadRequestException('La fecha de vencimiento debe ser posterior a hoy.');
+  }
+  return valor;
 }
