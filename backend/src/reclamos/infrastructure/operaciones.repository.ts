@@ -117,7 +117,7 @@ SELECT id,'pendiente',estado,$1,'Retirado por el cliente' FROM cambio
     }
 
     // 5. Actualizar el responsable del reclamo.
-    const [actualizado] = await transaccion.query(
+    const [[actualizado]] = await transaccion.query(
       `UPDATE reclamos
        SET asignado_a = $2
        WHERE id = $1

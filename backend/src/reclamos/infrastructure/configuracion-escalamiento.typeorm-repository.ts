@@ -58,7 +58,7 @@ export class ConfiguracionEscalamientoTypeOrmRepository
         return this.obtener();
       }
 
-      const [actualizado] = await tx.query(
+      const [[actualizado]] = await tx.query(
         `UPDATE configuracion_escalamiento_reclamos
          SET plazo_atencion_horas = $1,
              actualizado_por = $2,
