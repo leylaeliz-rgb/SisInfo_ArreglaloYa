@@ -19,27 +19,63 @@ export class PagosController {
   ) {}
 
 
-  @Post(':servicioId/anticipo/qr')
-  async generarAnticipoQr(
-    @Param('servicioId') servicioId: string,
-    @Req() solicitud: SolicitudAutenticada,
-  ) {
-    return this.anticipoQr.generar(
-      servicioId,
-      solicitud.user.sub,
+@Post(':servicioId/anticipo/qr')
+async generarAnticipoQr(
+  @Param('servicioId') servicioId: string,
+  @Req() solicitud: SolicitudAutenticada,
+) {
+  this.validarId(servicioId);
+
+  if (solicitud.user.rolActivo !== 'cliente') {
+    throw new ForbiddenException(
+      'Debes activar el rol cliente para generar un anticipo.',
     );
   }
 
-  @Get(':servicioId/anticipo/qr')
-  async consultarAnticipoQr(
-    @Param('servicioId') servicioId: string,
-    @Req() solicitud: SolicitudAutenticada,
-  ) {
-    return this.anticipoQr.consultarEstado(
+  try {
+    return await this.anticipoQr.generar(
       servicioId,
       solicitud.user.sub,
     );
+  } catch (error) {
+    if (error instanceof ServicioInaccesible) {
+      throw new NotFoundException(error.message);
+    }
+    if (error instanceof PagoNoPermitido) {
+      throw new ConflictException(error.message);
+    }
+    throw error;
   }
+}
+
+@Get(':servicioId/anticipo/qr')
+async consultarAnticipoQr(
+  @Param('servicioId') servicioId: string,
+  @Req() solicitud: SolicitudAutenticada,
+) {
+  this.validarId(servicioId);
+
+  if (solicitud.user.rolActivo !== 'cliente') {
+    throw new ForbiddenException(
+      'Debes activar el rol cliente para consultar el anticipo.',
+    );
+  }
+
+  try {
+    return await this.anticipoQr.consultarEstado(
+      servicioId,
+      solicitud.user.sub,
+    );
+  } catch (error) {
+    if (error instanceof ServicioInaccesible) {
+      throw new NotFoundException(error.message);
+    }
+    if (error instanceof PagoNoPermitido) {
+      throw new ConflictException(error.message);
+    }
+    throw error;
+  }
+}
 
   @Get('me')
   listar(@Req() solicitud: SolicitudAutenticada) {
@@ -58,11 +94,12 @@ export class PagosController {
     }
   }
 
-  @Put(':servicioId/anticipo')
-  anticipo(@Req() solicitud: SolicitudAutenticada, @Param('servicioId') id: string) {
-    return this.ejecutar(solicitud, id, { tipo: 'anticipo' });
-  }
-
+ @Put(':servicioId/anticipo')
+anticipo() {
+  throw new ConflictException(
+    'El anticipo ahora debe generarse mediante QR. Utiliza POST /pagos/:servicioId/anticipo/qr.',
+  );
+}
   @Put(':servicioId/saldo')
   reportarSaldo(
     @Req() solicitud: SolicitudAutenticada,
