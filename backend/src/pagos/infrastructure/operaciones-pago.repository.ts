@@ -106,11 +106,16 @@ export class OperacionesPagoTypeOrmRepository
         throw new PagoNoPermitido('Falta el resumen financiero del servicio.');
       }
       const [anticipo] = tipo === 'saldo' ? await tx.query(
-        "SELECT monto FROM pagos WHERE servicio_id = $1 AND tipo = 'anticipo' AND estado = 'confirmado' AND metodo = 'qr_simulado'",
+        `SELECT monto
+        FROM pagos
+        WHERE servicio_id = $1
+          AND tipo = 'anticipo'
+          AND estado = 'confirmado'
+          AND metodo IN ('qr_simulado', 'qr_pasarela')`,
         [servicioId],
       ) : [];
       if (tipo === 'saldo' && !anticipo) {
-        throw new PagoNoPermitido('Falta registrar el anticipo simulado.');
+        throw new PagoNoPermitido('Falta un anticipo confirmado para este servicio.');
       }
       if (anticipo && Number(anticipo.monto) > Number(resumen.total_acordado)) {
         throw new PagoNoPermitido('El anticipo supera el total acordado.');

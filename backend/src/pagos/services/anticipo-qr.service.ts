@@ -7,6 +7,8 @@ import {
   PasarelaQrPort,
 } from '../infrastructure/pasarela-qr.adapter';
 
+import { PagoNoPermitido } from '../core/operaciones-pago';
+
 export class AnticipoQrService {
   constructor(
     private readonly repositorio: AnticipoQrRepository,
@@ -47,4 +49,46 @@ export class AnticipoQrService {
       fecha_vencimiento: respuestaQr.fechaVencimiento,
     };
   }
+
+  async consultarEstado(servicioId: string, usuarioId: string) {
+  const pago = await this.repositorio.obtenerQr(servicioId, usuarioId);
+
+  if (!pago) {
+    throw new PagoNoPermitido(
+      'No existe un QR de anticipo para este servicio.',
+    );
+  }
+
+  const estadoPasarela = await this.pasarela.consultar(
+    pago.referencia_pasarela,
+  );
+
+  // Verificamos que la pasarela consulte la misma operación.
+  if (estadoPasarela.referencia !== pago.referencia_pasarela) {
+    throw new PagoNoPermitido(
+      'La referencia de la pasarela no coincide con el pago registrado.',
+    );
+  }
+
+  // Verificamos que el monto y la moneda sean los mismos.
+  if (
+    estadoPasarela.monto !== pago.monto ||
+    estadoPasarela.moneda !== pago.moneda
+  ) {
+    throw new PagoNoPermitido(
+      'El monto o la moneda informados por la pasarela no coinciden.',
+    );
+  }
+
+  return {
+    pago_id: pago.id,
+    servicio_id: pago.servicio_id,
+    monto: pago.monto,
+    moneda: pago.moneda,
+    referencia: pago.referencia_pasarela,
+    estado_local: pago.estado,
+    estado_pasarela: estadoPasarela.estado,
+    fecha_vencimiento: pago.qr_vence_en,
+  };
+}
 }
