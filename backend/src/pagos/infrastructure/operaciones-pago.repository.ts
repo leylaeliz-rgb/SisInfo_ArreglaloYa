@@ -265,6 +265,62 @@ export class OperacionesPagoTypeOrmRepository
     });
   }
 
+async actualizarEstadoQr(
+  servicioId: string,
+  usuarioId: string,
+  referencia: string,
+  estado: 'confirmado' | 'vencido',
+): Promise<AnticipoQrRegistrado | null> {
+  return this.db.transaction(async (tx) => {
+    const [pago] = await tx.query(
+      `SELECT p.id, p.servicio_id, p.monto::text AS monto,
+              p.moneda, p.referencia_pasarela, p.qr_vence_en, p.estado
+       FROM pagos p
+       JOIN servicios s ON s.id = p.servicio_id
+       WHERE p.servicio_id = $1
+         AND s.cliente_id = $2
+         AND p.tipo = 'anticipo'
+         AND p.metodo = 'qr_pasarela'
+         AND p.referencia_pasarela = $3
+       FOR UPDATE OF p`,
+      [servicioId, usuarioId, referencia],
+    );
+
+    if (!pago) {
+      return null;
+    }
+
+    // Solo actualizamos pagos que todavía están pendientes.
+    if (pago.estado === 'pendiente') {
+      await tx.query(
+        `UPDATE pagos
+         SET estado = $2,
+             confirmado_en = CASE
+               WHEN $2 = 'confirmado' THEN COALESCE(confirmado_en, NOW())
+               ELSE confirmado_en
+             END
+         WHERE id = $1
+           AND estado = 'pendiente'`,
+        [pago.id, estado],
+      );
+    }
+
+    const [actualizado] = await tx.query(
+      `SELECT id, servicio_id, monto::text AS monto, moneda,
+              referencia_pasarela, qr_vence_en, estado
+       FROM pagos
+       WHERE id = $1`,
+      [pago.id],
+    );
+
+    return {
+      ...actualizado,
+      id: String(actualizado.id),
+      servicio_id: String(actualizado.servicio_id),
+    };
+  });
+}
+
   async obtenerQr(
     servicioId: string,
     usuarioId: string,

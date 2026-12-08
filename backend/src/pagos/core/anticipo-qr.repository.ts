@@ -40,4 +40,11 @@ export interface AnticipoQrRepository {
     servicioId: string,
     usuarioId: string,
   ): Promise<AnticipoQrRegistrado | null>;
+  
+  actualizarEstadoQr(
+  servicioId: string,
+  usuarioId: string,
+  referencia: string,
+  estado: 'confirmado' | 'vencido',
+): Promise<AnticipoQrRegistrado | null>;
 }
