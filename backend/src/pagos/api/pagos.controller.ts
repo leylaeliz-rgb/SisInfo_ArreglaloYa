@@ -30,6 +30,16 @@ export class PagosController {
     );
   }
 
+  @Get(':servicioId/anticipo/qr')
+  async consultarAnticipoQr(
+    @Param('servicioId') servicioId: string,
+    @Req() solicitud: SolicitudAutenticada,
+  ) {
+    return this.anticipoQr.consultarEstado(
+      servicioId,
+      solicitud.user.sub,
+    );
+  }
 
   @Get('me')
   listar(@Req() solicitud: SolicitudAutenticada) {
