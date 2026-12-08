@@ -1,6 +1,5 @@
 
 export interface SolicitudQr {
-  referencia: string;
   monto: string;
   moneda: string;
   descripcion: string;

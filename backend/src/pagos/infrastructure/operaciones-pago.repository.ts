@@ -4,11 +4,18 @@ import {
   AccionPago, OperacionesPagoRepository, PagoNoPermitido, PagoRegistrado, ServicioInaccesible,
 } from '../core/operaciones-pago';
 import { aCentavos, deCentavos, pendienteEnCentavos, validarNuevoPago } from '../core/seguimiento-pagos';
+import {
+  AnticipoQrRepository,
+  DatosAnticipoQr,
+  DatosQrGenerado,
+  AnticipoQrRegistrado,
+} from '../core/anticipo-qr.repository';
 
 const columnas = 'id, servicio_id, tipo, monto, moneda, metodo, estado';
 
 @Injectable()
-export class OperacionesPagoTypeOrmRepository implements OperacionesPagoRepository {
+export class OperacionesPagoTypeOrmRepository
+  implements OperacionesPagoRepository, AnticipoQrRepository {
   constructor(private readonly db: DataSource) {}
 
   ejecutar(servicioId: string, usuarioId: string, accion: AccionPago): Promise<PagoRegistrado> {
@@ -134,6 +141,148 @@ export class OperacionesPagoTypeOrmRepository implements OperacionesPagoReposito
       await this.confirmar(tx, nuevo.id, usuarioId, 'cliente_pago');
       return nuevo;
     });
+  }
+
+  async obtenerDatosParaQr(
+    servicioId: string,
+    usuarioId: string,
+  ): Promise<DatosAnticipoQr> {
+    const [fila] = await this.db.query(
+      `SELECT s.cliente_id, s.estado, r.moneda,
+              ROUND(r.total_acordado * 0.25, 2)::text AS monto
+       FROM servicios s
+       JOIN resumen_financiero_servicio r ON r.servicio_id = s.id
+       WHERE s.id = $1`,
+      [servicioId],
+    );
+
+    if (!fila || String(fila.cliente_id) !== usuarioId) {
+      throw new ServicioInaccesible('No se encontró el servicio para esta operación.');
+    }
+
+    if (!['precio_fijado', 'agendado'].includes(fila.estado)) {
+      throw new PagoNoPermitido(
+        'El anticipo requiere un precio fijado y un servicio sin iniciar.',
+      );
+    }
+
+    const [existente] = await this.db.query(
+      `SELECT id FROM pagos
+       WHERE servicio_id = $1 AND tipo = 'anticipo'`,
+      [servicioId],
+    );
+
+    if (existente) {
+      throw new PagoNoPermitido(
+        'Ya existe un registro de anticipo para este servicio.',
+      );
+    }
+
+    return {
+      servicioId,
+      usuarioId,
+      monto: fila.monto,
+      moneda: fila.moneda,
+    };
+  }
+
+  async registrarQrPendiente(
+    servicioId: string,
+    usuarioId: string,
+    datos: DatosQrGenerado,
+    monto: string,
+    moneda: string,
+  ): Promise<AnticipoQrRegistrado> {
+    return this.db.transaction(async (tx) => {
+      const [servicio] = await tx.query(
+        `SELECT s.cliente_id, s.estado, r.moneda,
+                ROUND(r.total_acordado * 0.25, 2)::text AS monto
+         FROM servicios s
+         JOIN resumen_financiero_servicio r ON r.servicio_id = s.id
+         WHERE s.id = $1
+         FOR UPDATE OF s`,
+        [servicioId],
+      );
+
+      if (!servicio || String(servicio.cliente_id) !== usuarioId) {
+        throw new ServicioInaccesible('No se encontró el servicio para esta operación.');
+      }
+
+      if (!['precio_fijado', 'agendado'].includes(servicio.estado)) {
+        throw new PagoNoPermitido('El servicio no permite registrar un anticipo.');
+      }
+
+      if (
+        servicio.moneda !== moneda ||
+        aCentavos(servicio.monto) !== aCentavos(monto)
+      ) {
+        throw new PagoNoPermitido(
+          'El monto o la moneda del QR no coinciden con el servicio.',
+        );
+      }
+
+      const [existente] = await tx.query(
+        `SELECT id FROM pagos
+         WHERE servicio_id = $1 AND tipo = 'anticipo'`,
+        [servicioId],
+      );
+
+      if (existente) {
+        throw new PagoNoPermitido(
+          'Ya existe un registro de anticipo para este servicio.',
+        );
+      }
+
+      const [pago] = await tx.query(
+        `INSERT INTO pagos (
+           servicio_id, tipo, monto, moneda, metodo, destino,
+           estado, registrado_por, referencia_pasarela, qr_vence_en
+         )
+         VALUES ($1, 'anticipo', $2::numeric, $3, 'qr_pasarela',
+                 'plataforma', 'pendiente', $4, $5, $6)
+         RETURNING id, servicio_id, monto::text AS monto, moneda,
+                   referencia_pasarela, qr_vence_en, estado`,
+        [
+          servicioId,
+          monto,
+          moneda,
+          usuarioId,
+          datos.referencia,
+          datos.fechaVencimiento,
+        ],
+      );
+
+      return {
+        ...pago,
+        id: String(pago.id),
+        servicio_id: String(pago.servicio_id),
+      };
+    });
+  }
+
+  async obtenerQr(
+    servicioId: string,
+    usuarioId: string,
+  ): Promise<AnticipoQrRegistrado | null> {
+    const [pago] = await this.db.query(
+      `SELECT p.id, p.servicio_id, p.monto::text AS monto, p.moneda,
+              p.referencia_pasarela, p.qr_vence_en, p.estado
+       FROM pagos p
+       JOIN servicios s ON s.id = p.servicio_id
+       WHERE p.servicio_id = $1
+         AND p.tipo = 'anticipo'
+         AND p.metodo = 'qr_pasarela'
+         AND s.cliente_id = $2`,
+      [servicioId, usuarioId],
+    );
+
+    if (!pago) return null;
+
+    return {
+      ...pago,
+      id: String(pago.id),
+      servicio_id: String(pago.servicio_id),
+    };
   }
 
   private async confirmar(tx: EntityManager, pagoId: string, usuarioId: string, tipo: string) {
