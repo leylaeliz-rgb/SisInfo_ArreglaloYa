@@ -4,12 +4,68 @@ import { CredencialesInvalidas, PasswordActualIncorrecta, RolNoAsignado } from '
 import { AuthService } from '../services/auth.service';
 import { AuthGuard } from './auth.guard';
 import type { SolicitudAutenticada } from './auth.guard';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBody,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 
 @Controller('auth')
+@ApiTags('Autenticación')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Post('register')
+  @ApiOperation({
+  summary: 'Registrar un nuevo usuario',
+  description: 'Crea una cuenta nueva en la plataforma Arréglalo Ya.',
+})
+@ApiBody({
+  description: 'Datos necesarios para registrar una cuenta.',
+  schema: {
+    type: 'object',
+    required: ['nombreCompleto', 'telefono', 'password'],
+    properties: {
+      nombreCompleto: {
+        type: 'string',
+        example: 'Juan Pérez',
+        description: 'Nombre completo del usuario. Máximo 150 caracteres.',
+      },
+      telefono: {
+        type: 'string',
+        example: '70712345',
+        description: 'Número telefónico válido.',
+      },
+      password: {
+        type: 'string',
+        example: 'MiClave123',
+        description: 'Contraseña de mínimo 8 caracteres.',
+      },
+      rol: {
+        type: 'string',
+        enum: ['cliente', 'trabajador'],
+        example: 'cliente',
+        description: 'Rol inicial. Si se omite, se asigna cliente.',
+      },
+    },
+  },
+})
+@ApiResponse({
+  status: 201,
+  description: 'Usuario registrado correctamente.',
+  schema: {
+    example: {
+      id: 'uuid-del-usuario',
+      roles: ['cliente'],
+    },
+  },
+})
+@ApiResponse({ status: 400, description: 'Datos de registro inválidos.' })
+@ApiResponse({ status: 409, description: 'El teléfono ya está registrado.' })
+
+
   async registrar(@Body() cuerpo: Record<string, unknown> | undefined) {
     const { telefono, password } = this.credenciales(cuerpo);
     const nombre = cuerpo?.nombreCompleto;
@@ -29,6 +85,39 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(200)
+  @ApiOperation({
+  summary: 'Iniciar sesión',
+  description: 'Autentica al usuario mediante su teléfono y contraseña.',
+})
+@ApiBody({
+  schema: {
+    type: 'object',
+    required: ['telefono', 'password'],
+    properties: {
+      telefono: {
+        type: 'string',
+        example: '70712345',
+      },
+      password: {
+        type: 'string',
+        example: 'MiClave123',
+      },
+    },
+  },
+})
+@ApiResponse({
+  status: 200,
+  description: 'Autenticación exitosa.',
+  schema: {
+    example: {
+      accessToken: 'jwt-token',
+      rolActivo: 'cliente',
+      expiresIn: 900,
+    },
+  },
+})
+@ApiResponse({ status: 400, description: 'Teléfono o contraseña con formato inválido.' })
+@ApiResponse({ status: 401, description: 'Credenciales incorrectas.' })
   async login(@Body() cuerpo: Record<string, unknown> | undefined) {
     const { telefono, password } = this.credenciales(cuerpo);
     try {
@@ -41,6 +130,23 @@ export class AuthController {
 
   @Post('reactivar')
   @HttpCode(200)
+  @ApiOperation({
+  summary: 'Reactivar cuenta',
+  description: 'Reactiva una cuenta dada de baja voluntariamente e inicia sesión.',
+})
+@ApiBody({
+  schema: {
+    type: 'object',
+    required: ['telefono', 'password'],
+    properties: {
+      telefono: { type: 'string', example: '70712345' },
+      password: { type: 'string', example: 'MiClave123' },
+    },
+  },
+})
+@ApiResponse({ status: 200, description: 'Cuenta reactivada y sesión iniciada.' })
+@ApiResponse({ status: 400, description: 'Datos inválidos.' })
+@ApiResponse({ status: 401, description: 'Credenciales incorrectas o cuenta no reactivable.' })
   async reactivar(@Body() cuerpo: Record<string, unknown> | undefined) {
     const { telefono, password } = this.credenciales(cuerpo);
     try {
@@ -54,6 +160,24 @@ export class AuthController {
   @Patch('password')
   @UseGuards(AuthGuard)
   @HttpCode(204)
+  @ApiBearerAuth()
+@ApiOperation({
+  summary: 'Cambiar contraseña',
+  description: 'Permite al usuario modificar su contraseña actual.',
+})
+@ApiBody({
+  schema: {
+    type: 'object',
+    required: ['passwordActual', 'passwordNueva'],
+    properties: {
+      passwordActual: { type: 'string', example: 'ClaveAnterior123' },
+      passwordNueva: { type: 'string', example: 'ClaveNueva123' },
+    },
+  },
+})
+@ApiResponse({ status: 204, description: 'Contraseña modificada correctamente.' })
+@ApiResponse({ status: 400, description: 'Contraseña actual incorrecta o nueva contraseña inválida.' })
+@ApiResponse({ status: 401, description: 'No autenticado.' })
   async cambiarPassword(
     @Req() solicitud: SolicitudAutenticada,
     @Body() cuerpo: Record<string, unknown> | undefined,
@@ -79,6 +203,38 @@ export class AuthController {
 
   @Patch('active-role')
   @UseGuards(AuthGuard)
+  @ApiBearerAuth()
+@ApiOperation({
+  summary: 'Cambiar rol activo',
+  description: 'Permite cambiar entre los roles que tiene asignados la cuenta.',
+})
+@ApiBody({
+  schema: {
+    type: 'object',
+    required: ['rol'],
+    properties: {
+      rol: {
+        type: 'string',
+        enum: ['cliente', 'trabajador'],
+        example: 'trabajador',
+      },
+    },
+  },
+})
+@ApiResponse({
+  status: 200,
+  description: 'Rol activo cambiado correctamente.',
+  schema: {
+    example: {
+      accessToken: 'nuevo-jwt-token',
+      rolActivo: 'trabajador',
+      expiresIn: 900,
+    },
+  },
+})
+@ApiResponse({ status: 400, description: 'No se indicó un rol válido.' })
+@ApiResponse({ status: 401, description: 'No autenticado.' })
+@ApiResponse({ status: 403, description: 'La cuenta no tiene asignado ese rol.' })
   cambiarRol(@Req() solicitud: SolicitudAutenticada, @Body('rol') rol: unknown) {
     if (typeof rol !== 'string') throw new BadRequestException('Indica el rol solicitado.');
     try {
@@ -92,6 +248,13 @@ export class AuthController {
   @Post('logout')
   @UseGuards(AuthGuard)
   @HttpCode(204)
+  @ApiBearerAuth()
+@ApiOperation({
+  summary: 'Cerrar sesión',
+  description: 'Revoca la sesión actual del usuario.',
+})
+@ApiResponse({ status: 204, description: 'Sesión cerrada correctamente.' })
+@ApiResponse({ status: 401, description: 'No autenticado o sesión inválida.' })
   async cerrarSesion(@Req() solicitud: SolicitudAutenticada) {
     await this.auth.cerrarSesion(solicitud.user);
   }
