@@ -50,7 +50,7 @@ export class AnticipoQrService {
     };
   }
 
-  async consultarEstado(servicioId: string, usuarioId: string) {
+async consultarEstado(servicioId: string, usuarioId: string) {
   const pago = await this.repositorio.obtenerQr(servicioId, usuarioId);
 
   if (!pago) {
@@ -59,20 +59,21 @@ export class AnticipoQrService {
     );
   }
 
+  // Consultamos el estado directamente en la pasarela.
   const estadoPasarela = await this.pasarela.consultar(
     pago.referencia_pasarela,
   );
 
-  // Verificamos que la pasarela consulte la misma operación.
+  // Validamos la referencia.
   if (estadoPasarela.referencia !== pago.referencia_pasarela) {
     throw new PagoNoPermitido(
       'La referencia de la pasarela no coincide con el pago registrado.',
     );
   }
 
-  // Verificamos que el monto y la moneda sean los mismos.
+  // Validamos monto y moneda.
   if (
-    estadoPasarela.monto !== pago.monto ||
+    Number(estadoPasarela.monto) !== Number(pago.monto) ||
     estadoPasarela.moneda !== pago.moneda
   ) {
     throw new PagoNoPermitido(
@@ -80,15 +81,45 @@ export class AnticipoQrService {
     );
   }
 
+  let pagoActualizado = pago;
+
+  // Solo cambiamos el estado cuando la pasarela informa
+  // que el pago fue confirmado o venció.
+  if (
+    estadoPasarela.estado === 'confirmado' ||
+    estadoPasarela.estado === 'vencido'
+  ) {
+    const resultado = await this.repositorio.actualizarEstadoQr(
+      servicioId,
+      usuarioId,
+      pago.referencia_pasarela,
+      estadoPasarela.estado,
+    );
+
+    if (!resultado) {
+      throw new PagoNoPermitido(
+        'No se pudo actualizar el anticipo registrado.',
+      );
+    }
+
+    pagoActualizado = resultado;
+  }
+
+  if (estadoPasarela.estado === 'rechazado') {
+    throw new PagoNoPermitido(
+      'La pasarela rechazó el pago del anticipo.',
+    );
+  }
+
   return {
-    pago_id: pago.id,
-    servicio_id: pago.servicio_id,
-    monto: pago.monto,
-    moneda: pago.moneda,
-    referencia: pago.referencia_pasarela,
-    estado_local: pago.estado,
+    pago_id: pagoActualizado.id,
+    servicio_id: pagoActualizado.servicio_id,
+    monto: pagoActualizado.monto,
+    moneda: pagoActualizado.moneda,
+    referencia: pagoActualizado.referencia_pasarela,
+    estado: pagoActualizado.estado,
     estado_pasarela: estadoPasarela.estado,
-    fecha_vencimiento: pago.qr_vence_en,
+    fecha_vencimiento: pagoActualizado.qr_vence_en,
   };
 }
 }
