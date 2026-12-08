@@ -1,12 +1,13 @@
 import {
   BadRequestException, Body, ConflictException, Controller, ForbiddenException,
-  Get, NotFoundException, Param, Put, Req, UseGuards,
+  Get, NotFoundException, Param, Put, Req, UseGuards, Post,
 } from '@nestjs/common';
 import { AuthGuard } from '../../auth/api/auth.guard';
 import type { SolicitudAutenticada } from '../../auth/api/auth.guard';
 import { AccionPago, PagoNoPermitido, ServicioInaccesible } from '../core/operaciones-pago';
 import { ConsultarPagosService } from '../services/consultar.service';
 import { RegistrarPagoService } from '../services/registrar-pago.service';
+import { AnticipoQrService } from '../services/anticipo-qr.service';
 
 @Controller('pagos')
 @UseGuards(AuthGuard)
@@ -14,7 +15,21 @@ export class PagosController {
   constructor(
     private readonly consulta: ConsultarPagosService,
     private readonly registro: RegistrarPagoService,
+    private readonly anticipoQr: AnticipoQrService,
   ) {}
+
+
+  @Post(':servicioId/anticipo/qr')
+  async generarAnticipoQr(
+    @Param('servicioId') servicioId: string,
+    @Req() solicitud: SolicitudAutenticada,
+  ) {
+    return this.anticipoQr.generar(
+      servicioId,
+      solicitud.user.sub,
+    );
+  }
+
 
   @Get('me')
   listar(@Req() solicitud: SolicitudAutenticada) {

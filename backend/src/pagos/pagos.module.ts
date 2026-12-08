@@ -7,16 +7,31 @@ import { ConsultarPagosService } from './services/consultar.service';
 import { OperacionesPagoTypeOrmRepository } from './infrastructure/operaciones-pago.repository';
 import { RegistrarPagoService } from './services/registrar-pago.service';
 
+import { AnticipoQrService } from './services/anticipo-qr.service';
+import { PasarelaQrPruebaAdapter } from './infrastructure/pasarela-qr.adapter';
+
 @Module({
   imports: [AuthModule],
   controllers: [PagosController],
   providers: [
     PagosTypeOrmRepository,
     OperacionesPagoTypeOrmRepository,
+    PasarelaQrPruebaAdapter,
     {
       provide: RegistrarPagoService,
       inject: [OperacionesPagoTypeOrmRepository],
       useFactory: (repo: OperacionesPagoTypeOrmRepository) => new RegistrarPagoService(repo),
+    },
+    {
+    provide: AnticipoQrService,
+    inject: [
+      OperacionesPagoTypeOrmRepository,
+      PasarelaQrPruebaAdapter,
+    ],
+    useFactory: (
+      repo: OperacionesPagoTypeOrmRepository,
+      pasarela: PasarelaQrPruebaAdapter,
+    ) => new AnticipoQrService(repo, pasarela),
     },
     {
       provide: ConsultarPagosService,
