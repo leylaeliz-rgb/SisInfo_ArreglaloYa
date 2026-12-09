@@ -1,18 +1,24 @@
+import { Inject, Injectable } from '@nestjs/common';
 
-import {
+import type {
   AnticipoQrRepository,
 } from '../core/anticipo-qr.repository';
 
+import { PagoNoPermitido } from '../core/operaciones-pago';
+
 import {
+  PASARELA_QR,
+} from '../infrastructure/pasarela-qr.adapter';
+
+import type {
   PasarelaQrPort,
 } from '../infrastructure/pasarela-qr.adapter';
 
-import { PagoNoPermitido } from '../core/operaciones-pago';
-
+@Injectable()
 export class AnticipoQrService {
   constructor(
     private readonly repositorio: AnticipoQrRepository,
-    private readonly pasarela: PasarelaQrPort,
+     @Inject(PASARELA_QR) private readonly pasarela: PasarelaQrPort,
   ) {}
 
   async generar(servicioId: string, usuarioId: string) {

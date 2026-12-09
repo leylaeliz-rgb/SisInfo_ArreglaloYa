@@ -24,7 +24,7 @@ export interface PasarelaQrPort {
   consultar(referencia: string): Promise<EstadoQr>;
 }
 
-
+export const PASARELA_QR = Symbol('PASARELA_QR');
 
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
