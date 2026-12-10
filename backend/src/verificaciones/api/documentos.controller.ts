@@ -7,7 +7,11 @@ import { AuthGuard } from '../../auth/api/auth.guard';
 import type { SolicitudAutenticada } from '../../auth/api/auth.guard';
 import { exigirRol, fechaCalendarioFutura, id, opcion, resultado, texto } from '../../shared/api/validacion';
 import { DocumentosVerificacionService } from '../services/documentos.service';
+import { ApiBearerAuth, ApiTags, ApiOperation, ApiParam, ApiBody, ApiConsumes, ApiProduces, ApiOkResponse, ApiCreatedResponse, ApiBadRequestResponse, ApiUnauthorizedResponse, ApiForbiddenResponse, ApiNotFoundResponse, ApiConflictResponse } from '@nestjs/swagger';
 
+@ApiTags('Verificaciones')
+@ApiBearerAuth()
+@ApiUnauthorizedResponse({ description: 'Token ausente, inválido o vencido.' })
 @Controller('verificaciones')
 @UseGuards(AuthGuard)
 export class DocumentosVerificacionController {
@@ -23,6 +27,15 @@ export class DocumentosVerificacionController {
     return { nombre: texto(255)(archivo.originalname), mime, contenido: bytes };
   }
 
+  @ApiOperation({ summary: 'Subir un documento al expediente', description: 'Requiere rol trabajador. Acepta PDF, PNG o JPEG de hasta 2 MiB.' })
+  @ApiParam({ name: 'id', description: 'Identificador del expediente de verificación', type: Number })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', required: ['tipo', 'archivo'], properties: { tipo: { type: 'string', enum: ['identidad', 'antecedentes', 'habilidades', 'referencias_reputacion'] }, fechaVencimiento: { type: 'string', format: 'date', nullable: true }, archivo: { type: 'string', format: 'binary' } } } })
+  @ApiCreatedResponse({ description: 'Documento guardado en el expediente.' })
+  @ApiBadRequestResponse({ description: 'Falta el archivo, su tipo no es compatible o algún dato no es válido.' })
+  @ApiForbiddenResponse({ description: 'Se requiere el rol trabajador.' })
+  @ApiNotFoundResponse({ description: 'Expediente no encontrado o no pertenece al trabajador.' })
+  @ApiConflictResponse({ description: 'No se puede modificar el expediente en el estado actual.' })
   @Post(':id/documentos')
   @UseInterceptors(FileInterceptor('archivo', { limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 2 } }))
   subir(
@@ -44,6 +57,15 @@ export class DocumentosVerificacionController {
     }));
   }
 
+  @ApiOperation({ summary: 'Renovar un documento de verificación', description: 'Requiere rol trabajador. Acepta PDF, PNG o JPEG de hasta 2 MiB.' })
+  @ApiParam({ name: 'id', description: 'Identificador del documento a renovar', type: Number })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', required: ['archivo'], properties: { fechaVencimiento: { type: 'string', format: 'date', nullable: true }, archivo: { type: 'string', format: 'binary' } } } })
+  @ApiCreatedResponse({ description: 'Renovación registrada.' })
+  @ApiBadRequestResponse({ description: 'Falta el archivo, su tipo no es compatible o algún dato no es válido.' })
+  @ApiForbiddenResponse({ description: 'Se requiere el rol trabajador.' })
+  @ApiNotFoundResponse({ description: 'Documento no encontrado o no pertenece al trabajador.' })
+  @ApiConflictResponse({ description: 'El documento no se puede renovar en el estado actual.' })
   @Post('documentos/:id/renovar')
   @UseInterceptors(FileInterceptor('archivo', { limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 1 } }))
   renovar(
@@ -62,6 +84,14 @@ export class DocumentosVerificacionController {
     }));
   }
 
+  @ApiOperation({ summary: 'Revisar un documento de verificación', description: 'Requiere rol administrador.' })
+  @ApiParam({ name: 'id', description: 'Identificador del documento', type: Number })
+  @ApiBody({ schema: { type: 'object', required: ['estado'], properties: { estado: { type: 'string', enum: ['aprobado', 'rechazado'] }, observacion: { type: 'string', maxLength: 1000 } } } })
+  @ApiOkResponse({ description: 'Resultado de revisión guardado.' })
+  @ApiBadRequestResponse({ description: 'Estado o identificador no válido.' })
+  @ApiForbiddenResponse({ description: 'Se requiere el rol administrador.' })
+  @ApiNotFoundResponse({ description: 'Documento no encontrado.' })
+  @ApiConflictResponse({ description: 'El documento no se puede revisar en el estado actual.' })
   @Put('documentos/:id/revision')
   revisarDocumento(
     @Req() solicitud: SolicitudAutenticada,
@@ -77,6 +107,12 @@ export class DocumentosVerificacionController {
     ));
   }
 
+  @ApiOperation({ summary: 'Descargar un documento de verificación', description: 'El trabajador propietario o un administrador puede descargarlo.' })
+  @ApiParam({ name: 'id', description: 'Identificador del documento', type: Number })
+  @ApiProduces('application/octet-stream')
+  @ApiOkResponse({ description: 'Contenido binario del documento adjunto.' })
+  @ApiForbiddenResponse({ description: 'La cuenta no tiene permiso para descargar este documento.' })
+  @ApiNotFoundResponse({ description: 'Documento no encontrado.' })
   @Get('documentos/:id')
   @Header('Cache-Control', 'no-store')
   @Header('X-Content-Type-Options', 'nosniff')
@@ -90,6 +126,9 @@ export class DocumentosVerificacionController {
     });
   }
 
+  @ApiOperation({ summary: 'Listar expedientes pendientes de revisión', description: 'Requiere rol administrador.' })
+  @ApiOkResponse({ description: 'Expedientes con documentos pendientes de revisión.' })
+  @ApiForbiddenResponse({ description: 'Se requiere el rol administrador.' })
   @Get('pendientes')
   pendientes(@Req() solicitud: SolicitudAutenticada) {
     exigirRol(solicitud.user.rolActivo, 'administrador');
