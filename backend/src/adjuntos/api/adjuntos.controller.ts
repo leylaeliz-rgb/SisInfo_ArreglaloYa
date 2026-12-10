@@ -1,4 +1,18 @@
 import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiCreatedResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiPayloadTooLargeResponse,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
+import {
   BadRequestException, Controller, Get, Header, NotFoundException, Param, Post, Req,
   StreamableFile, UploadedFile, UseGuards, UseInterceptors,
 } from '@nestjs/common';
@@ -9,6 +23,9 @@ import { id, opcion, texto } from '../../shared/api/validacion';
 import { AdjuntoNoPermitido, TipoAdjunto } from '../core/adjuntos.repository';
 import { AdjuntosService } from '../services/adjuntos.service';
 
+@ApiTags('Adjuntos')
+@ApiBearerAuth()
+@ApiUnauthorizedResponse({ description: 'Se requiere una sesión válida con token Bearer.' })
 @Controller('adjuntos')
 @UseGuards(AuthGuard)
 export class AdjuntosController {
@@ -29,12 +46,95 @@ export class AdjuntosController {
   }
 
   @Get(':tipo/:id')
+  @ApiOperation({
+    summary: 'Listar los adjuntos de un recurso',
+    description:
+      'Consulta con sesión. Administración puede leer los tres tipos. En pagos acceden los participantes del servicio y en reclamos, el titular. En solicitudes acceden el titular, el trabajador contratado o un trabajador aprobado que pueda ver la solicitud abierta.',
+  })
+  @ApiParam({
+    name: 'tipo',
+    enum: ['solicitudes', 'pagos', 'reclamos'],
+    description: 'Tipo de recurso al que pertenece el archivo.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Identificador de la solicitud, el pago o el reclamo.',
+    schema: {
+      type: 'string',
+      example: '12',
+      pattern: '^[1-9][0-9]{0,18}$',
+      description: 'Entero positivo en texto, hasta 9223372036854775807.',
+    },
+  })
+  @ApiOkResponse({
+    description: 'Archivos disponibles, ordenados por registro.',
+    schema: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', example: '1b3c7169-cd81-4aff-bf8c-a1ff40e45b20', format: 'uuid' },
+          nombre: { type: 'string', example: 'evidencia.jpg' },
+        },
+        required: ['id', 'nombre'],
+      },
+    },
+  })
+  @ApiBadRequestResponse({
+    description: 'Tipo o identificador inválido, recurso inexistente o sin permiso de lectura.',
+  })
   listar(@Req() solicitud: SolicitudAutenticada, @Param('tipo') tipo: string, @Param('id') recurso: string) {
     return this.responder(this.adjuntos.listar(this.tipo(tipo), id(recurso), solicitud.user.sub,
       solicitud.user.rolActivo === 'administrador'));
   }
 
   @Post(':tipo/:id')
+  @ApiOperation({
+    summary: 'Subir un archivo adjunto',
+    description:
+      'Envía un archivo por petición, hasta 2 MiB. El titular puede añadir hasta cinco fotos PNG o JPEG a una solicitud publicada o que recibe ofertas. Los participantes pueden adjuntar comprobantes a un pago si el servicio sigue sin cancelar. El titular puede añadir evidencia a un reclamo pendiente o en revisión. Pagos y reclamos admiten también PDF.',
+  })
+  @ApiParam({
+    name: 'tipo',
+    enum: ['solicitudes', 'pagos', 'reclamos'],
+    description: 'Tipo de recurso al que pertenece el archivo.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Identificador de la solicitud, el pago o el reclamo.',
+    schema: {
+      type: 'string',
+      example: '12',
+      pattern: '^[1-9][0-9]{0,18}$',
+      description: 'Entero positivo en texto, hasta 9223372036854775807.',
+    },
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        archivo: { type: 'string', format: 'binary', description: 'Selecciona el archivo en tu equipo.' },
+      },
+      required: ['archivo'],
+    },
+  })
+  @ApiCreatedResponse({
+    description: 'Archivo guardado. El id devuelto es la clave de descarga.',
+    schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', example: '1b3c7169-cd81-4aff-bf8c-a1ff40e45b20', format: 'uuid' },
+        nombre: { type: 'string', example: 'evidencia.jpg' },
+      },
+      required: ['id', 'nombre'],
+    },
+  })
+  @ApiBadRequestResponse({
+    description:
+      'Archivo vacío o no admitido, datos inválidos, límite de fotos alcanzado o recurso sin permiso de escritura.',
+  })
+  @ApiPayloadTooLargeResponse({ description: 'El archivo supera los 2 MiB.' })
   @UseInterceptors(FileInterceptor('archivo', { limits: { files: 1, fileSize: 2097152 } }))
   subir(
     @Req() solicitud: SolicitudAutenticada, @Param('tipo') tipo: string, @Param('id') recurso: string,
@@ -51,6 +151,22 @@ export class AdjuntosController {
   }
 
   @Get('archivo/:clave/descarga')
+  @ApiOperation({
+    summary: 'Descargar un adjunto',
+    description:
+      'Usa la clave devuelta al subir o listar archivos. Se requiere permiso de lectura sobre el recurso de origen.',
+  })
+  @ApiParam({
+    name: 'clave',
+    description: 'Clave de descarga del archivo.',
+    schema: { type: 'string', example: '1b3c7169-cd81-4aff-bf8c-a1ff40e45b20', format: 'uuid' },
+  })
+  @ApiOkResponse({
+    description: 'Contenido del archivo como descarga.',
+    content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
+  })
+  @ApiBadRequestResponse({ description: 'La clave tiene un formato inválido.' })
+  @ApiNotFoundResponse({ description: 'Archivo inexistente o sin acceso para esta cuenta.' })
   @Header('Cache-Control', 'no-store')
   @Header('X-Content-Type-Options', 'nosniff')
   async descargar(@Req() solicitud: SolicitudAutenticada, @Param('clave') clave: string) {
