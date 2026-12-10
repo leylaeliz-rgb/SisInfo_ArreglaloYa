@@ -13,7 +13,9 @@ export class OperacionesServiciosTypeOrmRepository implements OperacionesServici
  JOIN solicitudes_servicio s ON s.id=c.solicitud_id
  JOIN perfiles_trabajador p ON p.usuario_id=c.trabajador_id
  WHERE c.id=$2 AND s.cliente_id=$1 AND s.estado IN ('publicada','recibiendo_ofertas') AND c.estado='enviada'
- AND p.estado_verificacion='aprobado'
+ AND p.estado_verificacion='aprobado' AND p.disponible
+ AND NOT EXISTS (SELECT 1 FROM pausas_disponibilidad WHERE trabajador_id=c.trabajador_id AND reactivada_en IS NULL)
+ AND NOT EXISTS (SELECT 1 FROM suspensiones_trabajador WHERE trabajador_id=c.trabajador_id AND estado IN ('activa','programada') AND NOW()>=inicia_en AND NOW()<termina_en)
  FOR UPDATE OF s,c
 ), nuevo AS (
  INSERT INTO servicios (solicitud_id,cotizacion_id,cliente_id,trabajador_id)
@@ -99,7 +101,7 @@ RETURNING id,estado,monto_total`,
   }
 
   async cancelarAntesDeIniciar(usuarioId: string, recursoId: string): Promise<ResultadoServicios | undefined> {
-    const [fila] = await this.db.query(
+    return this.cancelarConPropuestas(
       `WITH previo AS (
 SELECT id,estado,solicitud_id FROM servicios WHERE id=$2 AND cliente_id=$1
 AND estado IN ('en_negociacion','precio_fijado','agendado') FOR UPDATE
@@ -117,7 +119,7 @@ FROM cambio c WHERE s.id=c.solicitud_id
  SELECT p.id,$1,'Cancelación anticipada del cliente'
  FROM cambio c JOIN pagos p ON p.servicio_id=c.id
  WHERE p.tipo='anticipo' AND p.metodo='qr_simulado' AND p.estado='confirmado'
- AND c.fecha_visita>=NOW()+INTERVAL '2 hours'
+ AND (c.fecha_visita IS NULL OR c.fecha_visita>=NOW()+INTERVAL '2 hours')
  ON CONFLICT (pago_id) DO NOTHING
 ), historial AS (
 INSERT INTO historial_estados_servicio (servicio_id,estado_anterior,estado_nuevo,cambiado_por)
@@ -125,7 +127,6 @@ SELECT id,anterior,estado,$1 FROM cambio
 ) SELECT id,estado FROM cambio`,
       [usuarioId, recursoId],
     );
-    return fila;
   }
 
   async agendar(usuarioId: string, recursoId: string, fecha: string): Promise<ResultadoServicios | undefined> {
@@ -159,7 +160,7 @@ SELECT id,anterior,estado,$1 FROM cambio
   }
 
   async rechazarPrecio(usuarioId: string, recursoId: string, propuestaId: string): Promise<ResultadoServicios | undefined> {
-    const [fila] = await this.db.query(
+    return this.cancelarConPropuestas(
       `WITH previo AS (
  SELECT id,estado,solicitud_id FROM servicios WHERE id=$2 AND cliente_id=$1 AND estado IN ('en_negociacion','en_proceso') FOR UPDATE
 ), rechazo AS (
@@ -180,7 +181,6 @@ SELECT id,anterior,estado,$1 FROM cambio
 ) SELECT id,estado FROM cambio`,
       [usuarioId, recursoId, propuestaId],
     );
-    return fila;
   }
 
   async proponerIncremento(usuarioId: string, recursoId: string, manoObra: string, materiales: string, justificacion: string): Promise<ResultadoServicios | undefined> {
@@ -221,7 +221,7 @@ FROM importes WHERE $3::numeric+$4::numeric+costo_transporte+recargo>total_acord
   }
 
   async cancelarPorTrabajador(usuarioId: string, recursoId: string, motivo: string): Promise<ResultadoServicios | undefined> {
-    const [fila] = await this.db.query(
+    return this.cancelarConPropuestas(
       `WITH previo AS (
  SELECT id,estado,solicitud_id,fecha_visita FROM servicios WHERE id=$2 AND trabajador_id=$1
  AND estado IN ('en_negociacion','precio_fijado','agendado') FOR UPDATE
@@ -243,6 +243,21 @@ FROM importes WHERE $3::numeric+$4::numeric+costo_transporte+recargo>total_acord
 ) SELECT id,estado FROM cambio`,
       [usuarioId, recursoId, motivo],
     );
-    return fila;
+  }
+
+  private cancelarConPropuestas(consulta: string, parametros: string[]): Promise<ResultadoServicios | undefined> {
+    return this.db.transaction('READ COMMITTED', async tx => {
+      const [servicio]: { id: string; estado: string }[] = await tx.query(consulta, parametros);
+      if (!servicio) return undefined;
+
+      // Una consulta nueva ve las propuestas confirmadas mientras la cancelación esperaba el bloqueo.
+      await tx.query(
+        `UPDATE propuestas_precio
+         SET estado='cancelada', decidida_por=$2, decidida_en=NOW()
+         WHERE servicio_id=$1 AND estado='pendiente'`,
+        [servicio.id, parametros[0]],
+      );
+      return servicio;
+    });
   }
 }
