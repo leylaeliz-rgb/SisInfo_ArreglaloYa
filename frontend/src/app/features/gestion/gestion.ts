@@ -1,13 +1,13 @@
 import { Adjuntos } from '../../shared/adjuntos';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Pantalla } from '../../shared/pantalla';
 import { Feedback } from '../../shared/feedback';
-import { Verificacion, Reclamo, Apelacion, Documento, Servicio, HistorialAsignacionReclamo } from '../../core/services/proyecto-api.service';
+import { Verificacion, Reclamo, Apelacion, Documento, Servicio, HistorialAsignacionReclamo, Liquidacion } from '../../core/services/proyecto-api.service';
 
 @Component({
-  imports: [FormsModule, DatePipe, Feedback, Adjuntos],
+  imports: [FormsModule, CurrencyPipe, DatePipe, Feedback, Adjuntos],
   templateUrl: './gestion.html',
 })
 export class GestionPage extends Pantalla implements OnInit {
@@ -15,6 +15,8 @@ export class GestionPage extends Pantalla implements OnInit {
   reclamos: Reclamo[] = [];
   apelaciones: Apelacion[] = [];
   servicios: Servicio[] = [];
+  liquidaciones: Liquidacion[] = [];
+  referenciasTransferencia: Record<string, string> = {};
   pestana = 'reclamos';
   seleccionado: Verificacion | null = null;
   criterio = 'identidad';
@@ -45,15 +47,36 @@ export class GestionPage extends Pantalla implements OnInit {
   }
   actualizar() { return this.realizar(() => this.cargar(), ''); }
   async cargar() {
-    const [verificaciones, reclamos, apelaciones, servicios] = await Promise.all([
+    const [verificaciones, reclamos, apelaciones, servicios, liquidaciones] = await Promise.all([
       this.api.get<Verificacion[]>('/panel/verificaciones'), this.api.get<Reclamo[]>('/panel/reclamos'),
       this.api.get<Apelacion[]>('/panel/apelaciones'), this.api.get<Servicio[]>('/panel/servicios'),
+      this.admin ? this.api.liquidacionesPendientes() : Promise.resolve([] as Liquidacion[]),
     ]);
     this.verificaciones = verificaciones; this.reclamos = reclamos; this.apelaciones = apelaciones;
     this.servicios = servicios.filter(s => s.estado === 'finalizado');
+    this.liquidaciones = liquidaciones;
     if (this.seleccionado) this.seleccionado = verificaciones.find(v => v.id === this.seleccionado?.id) ?? null;
   }
   descargar(d: Documento) { void this.realizar(() => this.api.descargar(d.id), ''); }
+
+  trabajadorLiquidacion(l: Liquidacion) {
+    return this.servicios.find(s => s.id === l.servicio_id)?.trabajador || 'ID ' + l.trabajador_id;
+  }
+
+  registrarTransferencia(l: Liquidacion) {
+    const referencia = (this.referenciasTransferencia[l.id] || '').trim();
+    if (!referencia || referencia.length > 100) {
+      this.error.set('Introduce una referencia de transferencia de hasta 100 caracteres.');
+      return;
+    }
+    if (!confirm('¿Registrar la transferencia de ' + l.monto_transferir + ' ' + l.moneda + '?')) return;
+    void this.realizar(async () => {
+      await this.api.registrarTransferencia(l.id, referencia);
+      delete this.referenciasTransferencia[l.id];
+      await this.cargar();
+    }, 'Transferencia registrada y liquidación marcada como pagada.');
+  }
+
 
   revisarDocumento(d: Documento, estado: 'aprobado' | 'rechazado') {
     void this.realizar(async () => {
