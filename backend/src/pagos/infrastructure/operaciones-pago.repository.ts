@@ -172,14 +172,14 @@ export class OperacionesPagoTypeOrmRepository
     }
 
     const [existente] = await this.db.query(
-      `SELECT id FROM pagos
+      `SELECT id, estado FROM pagos
        WHERE servicio_id = $1 AND tipo = 'anticipo'`,
       [servicioId],
     );
 
-    if (existente) {
+    if (existente && existente.estado !== 'vencido') {
       throw new PagoNoPermitido(
-        'Ya existe un registro de anticipo para este servicio.',
+        'Ya existe un anticipo pendiente o confirmado para este servicio.',
       );
     }
 
@@ -227,15 +227,33 @@ export class OperacionesPagoTypeOrmRepository
       }
 
       const [existente] = await tx.query(
-        `SELECT id FROM pagos
-         WHERE servicio_id = $1 AND tipo = 'anticipo'`,
+        `SELECT id, estado FROM pagos
+         WHERE servicio_id = $1 AND tipo = 'anticipo'
+         FOR UPDATE`,
         [servicioId],
       );
 
-      if (existente) {
+      if (existente && existente.estado !== 'vencido') {
         throw new PagoNoPermitido(
-          'Ya existe un registro de anticipo para este servicio.',
+          'Ya existe un anticipo pendiente o confirmado para este servicio.',
         );
+      }
+
+      if (existente) {
+        const [renovado] = await tx.query(
+          `UPDATE pagos
+           SET estado = 'pendiente', referencia_pasarela = $2, qr_vence_en = $3,
+               confirmado_en = NULL
+           WHERE id = $1
+           RETURNING id, servicio_id, monto::text AS monto, moneda,
+                     referencia_pasarela, qr_vence_en, estado`,
+          [existente.id, datos.referencia, datos.fechaVencimiento],
+        );
+        return {
+          ...renovado,
+          id: String(renovado.id),
+          servicio_id: String(renovado.servicio_id),
+        };
       }
 
       const [pago] = await tx.query(

@@ -46,6 +46,17 @@ export interface Trabajador {
 }
 export interface Precio { id: string; tipo: string; estado: string; total: string; justificacion: string | null; }
 export interface Pago { id: string; tipo: string; estado: string; monto: string; metodo: string; }
+export interface AnticipoQr {
+  pago_id: string; servicio_id: string; monto: string; moneda: string;
+  referencia: string; estado: string; estado_pasarela: string;
+  qr?: string; fecha_vencimiento: string | null;
+}
+export interface Liquidacion {
+  id: string; servicio_id: string; trabajador_id: string; moneda: string;
+  precio_final: string; anticipo_cobrado: string; porcentaje_comision: string;
+  monto_comision: string; monto_transferir: string; estado: 'pendiente' | 'pagada';
+  referencia_transferencia: string | null; pagada_en: string | null; creada_en: string;
+}
 export interface Servicio {
   id: string; estado: string; cliente_id: string; trabajador_id: string; titulo: string;
   cliente: string; trabajador: string; fecha_visita: string | null;
@@ -97,6 +108,26 @@ export class ProyectoApi {
 
   enviar<T = unknown>(metodo: 'POST' | 'PUT' | 'PATCH' | 'DELETE', ruta: string, body?: unknown): Promise<T> {
     return firstValueFrom(this.http.request<T>(metodo, this.base + ruta, { body }));
+  }
+
+  generarAnticipoQr(servicioId: string): Promise<AnticipoQr> {
+    return this.enviar('POST', '/pagos/' + servicioId + '/anticipo/qr');
+  }
+
+  consultarAnticipoQr(servicioId: string): Promise<AnticipoQr> {
+    return this.get('/pagos/' + servicioId + '/anticipo/qr');
+  }
+
+  liquidacionesDelTrabajador(): Promise<Liquidacion[]> {
+    return this.get('/liquidaciones/me');
+  }
+
+  liquidacionesPendientes(): Promise<Liquidacion[]> {
+    return this.get('/liquidaciones?estado=pendiente');
+  }
+
+  registrarTransferencia(id: string, referencia: string): Promise<Liquidacion> {
+    return this.enviar('PUT', '/liquidaciones/' + id + '/transferencia', { referencia });
   }
 
   async descargar(id: string) {
