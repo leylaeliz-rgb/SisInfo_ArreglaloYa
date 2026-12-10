@@ -98,7 +98,6 @@ export class OperacionesServiciosController {
   @ApiNotFoundResponse({ description: 'Servicio no encontrado o no asignado.' })
   @ApiConflictResponse({ description: 'El anticipo no está confirmado o el estado impide iniciar.' })
   @Put(':id/inicio')
-  iniciar(
   @Put(':id/inicio')
   iniciar(@Req() solicitud: SolicitudAutenticada, @Param('id') recursoId: string) {
     exigirRol(solicitud.user.rolActivo, 'trabajador');
