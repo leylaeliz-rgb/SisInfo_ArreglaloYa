@@ -51,6 +51,10 @@ export interface AnticipoQr {
   referencia: string; estado: string; estado_pasarela: string;
   qr?: string; fecha_vencimiento: string | null;
 }
+interface AnticipoQrGenerado {
+  id: string; servicio_id: string; monto: string; moneda: string;
+  referencia_pasarela: string; estado: string; qr: string; fecha_vencimiento: string;
+}
 export interface Liquidacion {
   id: string; servicio_id: string; trabajador_id: string; moneda: string;
   precio_final: string; anticipo_cobrado: string; porcentaje_comision: string;
@@ -110,8 +114,19 @@ export class ProyectoApi {
     return firstValueFrom(this.http.request<T>(metodo, this.base + ruta, { body }));
   }
 
-  generarAnticipoQr(servicioId: string): Promise<AnticipoQr> {
-    return this.enviar('POST', '/pagos/' + servicioId + '/anticipo/qr');
+  async generarAnticipoQr(servicioId: string): Promise<AnticipoQr> {
+    const pago = await this.enviar<AnticipoQrGenerado>('POST', '/pagos/' + servicioId + '/anticipo/qr');
+    return {
+      pago_id: pago.id,
+      servicio_id: pago.servicio_id,
+      monto: pago.monto,
+      moneda: pago.moneda,
+      referencia: pago.referencia_pasarela,
+      estado: pago.estado,
+      estado_pasarela: pago.estado,
+      qr: pago.qr,
+      fecha_vencimiento: pago.fecha_vencimiento,
+    };
   }
 
   consultarAnticipoQr(servicioId: string): Promise<AnticipoQr> {
