@@ -1,14 +1,15 @@
 import { Adjuntos } from '../../shared/adjuntos';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Pantalla } from '../../shared/pantalla';
 import { Feedback } from '../../shared/feedback';
-import { Opcion, Solicitud, Trabajador, Oferta } from '../../core/services/proyecto-api.service';
+import { Opcion, Solicitud, Trabajador, Oferta, Suspension } from '../../core/services/proyecto-api.service';
+import { ComparadorCotizaciones } from './comparador-cotizaciones';
 
 @Component({
-  imports: [FormsModule, CurrencyPipe, RouterLink, Feedback, Adjuntos],
+  imports: [FormsModule, CurrencyPipe, DatePipe, RouterLink, Feedback, Adjuntos, ComparadorCotizaciones],
   templateUrl: './solicitudes.html',
 })
 export class SolicitudesPage extends Pantalla implements OnInit {
@@ -17,6 +18,7 @@ export class SolicitudesPage extends Pantalla implements OnInit {
   solicitudes: Solicitud[] = [];
   trabajadores: Trabajador[] = [];
   ofertas: Oferta[] = [];
+  suspensiones: Suspension[] = [];
   categoria = '';
   zona = '';
   titulo = '';
@@ -37,13 +39,22 @@ export class SolicitudesPage extends Pantalla implements OnInit {
 
   async cargar() {
     const trabajador = this.auth.rolActivo() === 'trabajador';
-    const [categorias, zonas, solicitudes, trabajadores, ofertas] = await Promise.all([
-      this.api.get<Opcion[]>('/catalogos/categorias'), this.api.get<Opcion[]>('/catalogos/zonas'),
+    const [categorias, zonas, solicitudes, trabajadores, ofertas, suspensiones] = await Promise.all([
+      this.api.get<Opcion[]>('/catalogos/categorias'),
+      this.api.get<Opcion[]>('/catalogos/zonas'),
       this.api.get<Solicitud[]>(trabajador ? '/solicitudes/explorar' : '/solicitudes/me'),
-      this.api.get<Trabajador[]>('/panel/trabajadores'), this.api.get<Oferta[]>('/panel/cotizaciones'),
+      this.api.get<Trabajador[]>('/panel/trabajadores'),
+      this.api.get<Oferta[]>('/panel/cotizaciones'),
+      trabajador ? this.api.get<Suspension[]>('/panel/suspensiones') : Promise.resolve([] as Suspension[]),
     ]);
     this.categorias = categorias; this.zonas = zonas; this.solicitudes = solicitudes;
-    this.trabajadores = trabajadores; this.ofertas = ofertas;
+    this.trabajadores = trabajadores; this.ofertas = ofertas; this.suspensiones = suspensiones;
+  }
+
+  get suspensionVigente(): Suspension | undefined {
+    const ahora = Date.now();
+    return this.suspensiones.find(s => (s.estado === 'activa' || s.estado === 'programada') &&
+      Date.parse(s.inicia_en) <= ahora && ahora < Date.parse(s.termina_en));
   }
 
   get profesionales() {
@@ -54,6 +65,7 @@ export class SolicitudesPage extends Pantalla implements OnInit {
 
   nombreZona(id: string) { return this.zonas.find(z => z.id === id)?.nombre ?? 'Zona'; }
   nombreCategoria(id: string) { return this.categorias.find(c => c.id === id)?.nombre ?? 'Servicio'; }
+
   ofertasDe(id: string) { return this.ofertas.filter(o => o.solicitud_id === id); }
 
   guardar() {
@@ -86,6 +98,10 @@ export class SolicitudesPage extends Pantalla implements OnInit {
   cotizar() {
     const solicitud = this.seleccionada;
     if (!solicitud) return;
+    if (this.suspensionVigente) {
+      this.error.set('No puedes enviar cotizaciones mientras tu suspension este vigente.');
+      return;
+    }
     if (!this.requiereVisita) this.transporte = 0;
     for (const [nombre, valor] of [
       ['Mano de obra', this.manoObra], ['Materiales', this.materiales], ['Transporte', this.transporte],
@@ -107,7 +123,7 @@ export class SolicitudesPage extends Pantalla implements OnInit {
   }
 
   contratar(o: Oferta) {
-    if (!confirm('¿Elegir esta propuesta para continuar la contratación?')) return;
+    if (!confirm('¿Elegir esta propuesta? Las demás ofertas pendientes de esta solicitud se rechazarán automáticamente.')) return;
     void this.realizar(async () => {
       await this.api.enviar('POST', '/servicios/cotizaciones/' + o.id);
       await this.cargar();

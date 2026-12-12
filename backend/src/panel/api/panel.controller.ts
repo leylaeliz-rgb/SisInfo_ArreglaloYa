@@ -61,7 +61,7 @@ export class PanelController {
   @ApiBadRequestResponse({ description: 'La consulta no existe, o las fechas no tienen formato AAAA-MM-DD válido o `desde` es posterior a `hasta`.' })
   @ApiForbiddenResponse({ description: 'La consulta (`resumen`, `categorias`, `zonas` o `profesionales`) exige el rol activo administrador.' })
   consultar(@Req() solicitud: SolicitudAutenticada, @Param('consulta') entrada: string, @Query('desde') desde?: string, @Query('hasta') hasta?: string) {
-    const consulta = opcion('categorias', 'zonas', 'profesionales', 'resumen', 'trabajador', 'servicios', 'cotizaciones', 'trabajadores', 'apelaciones', 'reclamos', 'suspensiones', 'verificaciones')(entrada) as ConsultaPanel;
+    const consulta = opcion('categorias', 'zonas', 'profesionales', 'resumen', 'trabajador', 'servicios', 'cotizaciones', 'trabajadores', 'apelaciones', 'reclamos', 'suspensiones', 'verificaciones', 'alertas_documentos')(entrada) as ConsultaPanel;
     if (consulta === 'resumen' || consulta === 'profesionales' || consulta === 'categorias' || consulta === 'zonas') exigirRol(solicitud.user.rolActivo, 'administrador');
     for (const fecha of [desde, hasta]) {
       if (fecha !== undefined && (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(fecha) ||

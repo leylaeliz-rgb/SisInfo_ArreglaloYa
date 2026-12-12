@@ -1,6 +1,9 @@
 <header class="encabezado-pagina"><div><p class="sobre-titulo">DE LA RESERVA AL CIERRE</p><h1>Mis servicios</h1>
 <p>Revisa precios, coordina la visita y confirma cada etapa del trabajo.</p></div>
-<button class="btn-sec" [disabled]="ocupado()" (click)="actualizar()">Actualizar</button></header>
+<button class="btn-actualizar" [disabled]="ocupado()" (click)="actualizar()">
+  <span>Actualizar</span>
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"></path><path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path><path d="M3 22v-6h6"></path><path d="M21 12a9 9 0 0 1-15 6.7L3 16"></path></svg>
+</button></header>
 <app-feedback [error]="error()" [mensaje]="mensaje()" [ocupado]="ocupado()" />
 <fieldset class="sin-borde" [disabled]="ocupado()">
 <label class="campo">Estado<select [(ngModel)]="filtro"><option value="">Todos</option>
@@ -68,7 +71,15 @@
   <div><small>Total acordado</small><strong>{{ s.total_acordado | currency:'BOB' }}</strong></div>
   <div><small>Anticipo</small><strong>{{ s.monto_anticipo | currency:'BOB' }}</strong></div>
   <div><small>Saldo previsto</small><strong>{{ s.monto_saldo | currency:'BOB' }}</strong></div>
-</div><p class="ayuda">El anticipo QR es una simulación. El saldo se paga directamente al profesional. Comisión de referencia {{ s.monto_comision | currency:'BOB' }}.</p>
+</div>
+@let seg = seguimiento(s);
+<div class="resumen-dinero">
+  <div><small>Pagado</small><strong>{{ seg.pagado | currency:'BOB' }}</strong></div>
+  <div><small>Por confirmar</small><strong>{{ seg.porConfirmar | currency:'BOB' }}</strong></div>
+  <div><small>Pendiente</small><strong>{{ seg.pendiente | currency:'BOB' }}</strong></div>
+</div>
+<p class="ayuda">{{ seg.porcentaje }}% del total acordado pagado.{{ seg.pendiente === 0 && seg.porConfirmar === 0 ? ' Servicio liquidado.' : '' }}</p>
+<p class="ayuda">El anticipo QR es una simulación. El saldo se paga directamente al profesional. Comisión de referencia {{ s.monto_comision | currency:'BOB' }}.</p>
 }
 <h3>Pagos registrados</h3>
 @for (p of s.pagos; track p.id) { <p>{{ p.tipo }} · {{ p.monto | currency:'BOB' }} · {{ p.estado }} · {{ p.metodo }}</p>
@@ -77,9 +88,12 @@
 @empty { <p class="ayuda">Sin pagos registrados.</p> }
 <h3>Historial de precios</h3>
 @for (p of s.precios; track p.id) {
-  <article class="oferta"><strong>{{ p.tipo }} · {{ p.total | currency:'BOB' }}</strong><p>{{ p.estado }}</p>
+  <article class="oferta"><strong>{{ p.tipo }} · {{ p.total | currency:'BOB' }}</strong>
+    <p>{{ s.estado === 'cancelado' && p.estado === 'pendiente' ? 'cancelada' : p.estado }}</p>
     @if (p.justificacion) { <p>{{ p.justificacion }}</p> }
-    @if (p.estado === 'pendiente' && esCliente) {
+    @if (p.estado === 'pendiente' && esCliente &&
+      ((s.estado === 'en_negociacion' && p.tipo === 'fijado') ||
+       (s.estado === 'en_proceso' && p.tipo === 'incrementado'))) {
       <div class="fila"><button class="btn" (click)="decidir(s,p,true)">Aceptar</button>
       <button class="btn-peligro" (click)="decidir(s,p,false)">Rechazar y cancelar</button></div>
     }

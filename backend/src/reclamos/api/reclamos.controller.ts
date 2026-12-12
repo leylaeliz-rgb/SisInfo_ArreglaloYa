@@ -39,6 +39,6 @@ export class ReclamosController {
     },
   })
   listar(@Req() solicitud: SolicitudAutenticada) {
-    return this.consulta.listar(solicitud.user.sub);
+    return this.consulta.listar(solicitud.user.sub, solicitud.user.rolActivo);
   }
 }
