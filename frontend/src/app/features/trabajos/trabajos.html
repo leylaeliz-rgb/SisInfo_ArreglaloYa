@@ -5,6 +5,17 @@
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"></path><path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path><path d="M3 22v-6h6"></path><path d="M21 12a9 9 0 0 1-15 6.7L3 16"></path></svg>
 </button></header>
 <app-feedback [error]="error()" [mensaje]="mensaje()" [ocupado]="ocupado()" />
+@if (auth.rolActivo() === 'trabajador') {
+<section class="tarjeta"><h2>Mis liquidaciones</h2>
+@for (l of liquidaciones; track l.id) {
+  <article class="oferta"><h3>Servicio #{{ l.servicio_id }} · {{ l.estado }}</h3>
+    <p>Precio final {{ l.precio_final | currency:'BOB' }} · Comisión {{ l.monto_comision | currency:'BOB' }}</p>
+    <p>Transferencia neta: <strong>{{ l.monto_transferir | currency:'BOB' }}</strong></p>
+    @if (l.referencia_transferencia) { <p>Referencia de transferencia: {{ l.referencia_transferencia }}</p> }
+  </article>
+} @empty { <p class="ayuda">Aún no tienes liquidaciones registradas.</p> }
+</section>
+}
 <fieldset class="sin-borde" [disabled]="ocupado()">
 <label class="campo">Estado<select [(ngModel)]="filtro"><option value="">Todos</option>
 <option value="en_negociacion">En negociación</option><option value="precio_fijado">Precio fijado</option>
@@ -28,7 +39,21 @@
 @if (esCliente) {
   @if (s.estado === 'precio_fijado' || s.estado === 'agendado') {
     <button class="btn-sec" (click)="formulario('visita')">Programar o cambiar visita</button>
-    @if (!pago(s,'anticipo')) { <button class="btn" (click)="anticipo(s)">Registrar anticipo simulado</button> }
+    @if (!pago(s,'anticipo') || qr(s)?.estado === 'vencido') {
+      <button class="btn" (click)="anticipo(s)">{{ qr(s)?.estado === 'vencido' ? 'Solicitar otro QR' : 'Generar QR de anticipo' }}</button>
+    }
+    @if (qr(s); as q) {
+      <aside class="oferta"><h3>Anticipo QR · {{ q.estado }}</h3>
+        <p>Monto: {{ q.monto | currency:'BOB' }} · Referencia: {{ q.referencia }}</p>
+        @if (q.qr) {
+          @if (qrDePrueba(s)) { <p class="ayuda">Código de prueba de la pasarela; no es un QR bancario ni procesa pagos.</p> }
+          <p class="ayuda">Referencia/código del proveedor: <code>{{ q.qr }}</code></p>
+        }
+        @if (q.fecha_vencimiento) { <p>Vence: {{ q.fecha_vencimiento | date:'short' }}</p> }
+        <button class="btn-sec" (click)="consultarAnticipoQr(s)">Consultar estado del pago</button>
+        <p class="ayuda">El estado se confirma al consultar la pasarela. El inicio del trabajo permanece bloqueado hasta el pago confirmado.</p>
+      </aside>
+    }
   }
   @if (s.estado === 'finalizado') {
     @if (!pago(s,'saldo')) { <button class="btn" (click)="formulario('saldo')">Reportar pago del saldo</button> }
@@ -79,7 +104,7 @@
   <div><small>Pendiente</small><strong>{{ seg.pendiente | currency:'BOB' }}</strong></div>
 </div>
 <p class="ayuda">{{ seg.porcentaje }}% del total acordado pagado.{{ seg.pendiente === 0 && seg.porConfirmar === 0 ? ' Servicio liquidado.' : '' }}</p>
-<p class="ayuda">El anticipo QR es una simulación. El saldo se paga directamente al profesional. Comisión de referencia {{ s.monto_comision | currency:'BOB' }}.</p>
+<p class="ayuda">El anticipo se gestiona por QR; el saldo se paga directamente al profesional. Comisión de referencia {{ s.monto_comision | currency:'BOB' }}.</p>
 }
 <h3>Pagos registrados</h3>
 @for (p of s.pagos; track p.id) { <p>{{ p.tipo }} · {{ p.monto | currency:'BOB' }} · {{ p.estado }} · {{ p.metodo }}</p>

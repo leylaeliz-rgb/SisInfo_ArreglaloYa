@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Pantalla } from '../../shared/pantalla';
 import { Feedback } from '../../shared/feedback';
-import { Servicio, Precio } from '../../core/services/proyecto-api.service';
+import { AnticipoQr, Liquidacion, Servicio, Precio } from '../../core/services/proyecto-api.service';
 import { seguimientoPagos } from '../../shared/seguimiento-pagos';
 
 @Component({
@@ -28,12 +28,17 @@ export class TrabajosPage extends Pantalla implements OnInit {
   tipo = 'tecnico';
   enlace = '';
   referencias: { valoracion: number; descripcion: string }[] | null = null;
+  anticiposQr: Record<string, AnticipoQr> = {};
+  liquidaciones: Liquidacion[] = [];
 
   ngOnInit() { void this.actualizar(); }
   actualizar() { return this.realizar(() => this.cargar(), ''); }
   async cargar() {
     const datos = await this.api.get<Servicio[]>('/panel/servicios');
     this.servicios = datos;
+    if (this.auth.rolActivo() === 'trabajador') {
+      this.liquidaciones = await this.api.liquidacionesDelTrabajador();
+    }
     if (this.seleccionado) this.seleccionado = datos.find(s => s.id === this.seleccionado?.id) ?? null;
   }
   get visibles() { return this.servicios.filter(s => !this.filtro || s.estado === this.filtro); }
@@ -41,7 +46,25 @@ export class TrabajosPage extends Pantalla implements OnInit {
   pago(s: Servicio, tipo: string) { return s.pagos.find(p => p.tipo === tipo); }
   seguimiento(s: Servicio) { return seguimientoPagos(s); }
   pendientes(s: Servicio) { return s.precios.filter(p => p.estado === 'pendiente'); }
-  abrir(s: Servicio) { this.seleccionado = s; this.accion = ''; this.enlace = ''; this.referencias = null; }
+  abrir(s: Servicio) {
+    this.seleccionado = s; this.accion = ''; this.enlace = ''; this.referencias = null;
+    if (this.esCliente && this.pago(s, 'anticipo')) void this.consultarAnticipoQr(s);
+  }
+  qr(s: Servicio): AnticipoQr | undefined { return this.anticiposQr[s.id]; }
+  qrDePrueba(s: Servicio) { return this.qr(s)?.qr?.startsWith('QR-DE-PRUEBA:') ?? false; }
+  async consultarAnticipoQr(s: Servicio) {
+    return this.realizar(async () => {
+      const estado = await this.api.consultarAnticipoQr(s.id);
+      this.anticiposQr = { ...this.anticiposQr, [s.id]: { ...this.qr(s), ...estado } };
+    }, '');
+  }
+  generarAnticipoQr(s: Servicio) {
+    return this.realizar(async () => {
+      const qr = await this.api.generarAnticipoQr(s.id);
+      this.anticiposQr = { ...this.anticiposQr, [s.id]: qr };
+      await this.cargar();
+    }, 'Solicitud de QR generada. Confirma el pago en la pasarela.');
+  }
   formulario(accion: string) {
     this.accion = accion; this.justificacion = ''; this.comentario = ''; this.conforme = false;
     this.fecha = ''; this.manoObra = 0; this.materiales = 0; this.transporte = 0;
@@ -67,8 +90,8 @@ export class TrabajosPage extends Pantalla implements OnInit {
     if (confirm('¿El trabajo está terminado?')) void this.ejecutar('PUT', '/servicios/' + s.id + '/finalizacion');
   }
   anticipo(s: Servicio) {
-    if (confirm('Se registrará un anticipo simulado. ¿Continuar?')) {
-      void this.ejecutar('PUT', '/pagos/' + s.id + '/anticipo', undefined, 'Anticipo simulado registrado.');
+    if (confirm('Se solicitará el QR de anticipo configurado en este entorno. ¿Continuar?')) {
+      void this.generarAnticipoQr(s);
     }
   }
   recepcion(s: Servicio) {

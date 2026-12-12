@@ -7,11 +7,28 @@
 </button></header>
 <app-feedback [error]="error()" [mensaje]="mensaje()" [ocupado]="ocupado()" />
 <div class="fila pestañas" role="group" aria-label="Secciones de gestión">
-@if (admin) { <button class="btn-sec" [class.activo]="pestana === 'verificaciones'" (click)="pestana='verificaciones'">Verificaciones</button> }
+@if (admin) {
+<button class="btn-sec" [class.activo]="pestana === 'verificaciones'" (click)="pestana='verificaciones'">Verificaciones</button>
+<button class="btn-sec" [class.activo]="pestana === 'liquidaciones'" (click)="pestana='liquidaciones'">Liquidaciones</button>
+}
 <button class="btn-sec" [class.activo]="pestana === 'reclamos'" (click)="pestana='reclamos'">Reclamos</button>
 <button class="btn-sec" [class.activo]="pestana === 'apelaciones'" (click)="pestana='apelaciones'">Apelaciones</button>
 </div>
 <fieldset class="sin-borde" [disabled]="ocupado()">
+@if (admin && pestana === 'liquidaciones') {
+<section class="tarjeta"><h2>Liquidaciones pendientes</h2>
+<p>Registra la referencia después de realizar la transferencia al trabajador.</p>
+@for (l of liquidaciones; track l.id) {
+<article class="item-detalle"><h3>Servicio #{{ l.servicio_id }} · Trabajador {{ trabajadorLiquidacion(l) }}</h3>
+<p>Precio final: {{ l.precio_final | currency:'BOB' }} · Anticipo cobrado: {{ l.anticipo_cobrado | currency:'BOB' }}</p>
+<p>Comisión de plataforma ({{ l.porcentaje_comision }}%): <strong>{{ l.monto_comision | currency:'BOB' }}</strong></p>
+<p>Monto a transferir al trabajador: <strong>{{ l.monto_transferir | currency:'BOB' }}</strong></p>
+<label class="campo">Referencia de transferencia<input name="referencia-{{ l.id }}" [(ngModel)]="referenciasTransferencia[l.id]" maxlength="100" required></label>
+<button class="btn" (click)="registrarTransferencia(l)">Registrar transferencia</button>
+</article>
+} @empty { <p>No hay liquidaciones pendientes.</p> }
+</section>
+}
 @if (admin && pestana === 'verificaciones') {
 <section class="tarjeta"><h2>Solicitudes de verificación</h2>
 @for (v of verificaciones; track v.id) {
