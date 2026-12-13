@@ -89,7 +89,10 @@ RETURNING id,estado,monto_total`,
  SELECT id,estado FROM servicios WHERE id=$2 AND trabajador_id=$1 AND estado IN ('precio_fijado','agendado') FOR UPDATE
 ), cambio AS (
  UPDATE servicios s SET estado='en_proceso',iniciado_en=NOW(),actualizado_en=NOW() FROM previo p
- WHERE s.id=p.id AND EXISTS (SELECT 1 FROM pagos WHERE servicio_id=p.id AND tipo='anticipo' AND estado='confirmado' AND metodo='qr_simulado')
+ WHERE s.id=p.id AND EXISTS (
+   SELECT 1 FROM pagos WHERE servicio_id=p.id AND tipo='anticipo'
+   AND estado='confirmado' AND metodo IN ('qr_simulado', 'qr_pasarela')
+ )
  RETURNING s.id,s.estado,p.estado AS anterior
 ), historial AS (
  INSERT INTO historial_estados_servicio (servicio_id,estado_anterior,estado_nuevo,cambiado_por)
