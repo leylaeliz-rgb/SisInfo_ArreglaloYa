@@ -47,15 +47,15 @@ RETURNING id,estado,titulo`,
     return fila;
   }
 
-  async explorar(usuarioId: string): Promise<ResultadoSolicitudes[]> {
+  async explorar(usuarioId: string, pagina: number, limite: number): Promise<ResultadoSolicitudes[]> {
     return await this.db.query(
       `SELECT s.id,s.titulo,s.descripcion,s.zona_id,s.categoria_id,s.modalidad,s.urgente,s.prioridad_nivel
 FROM solicitudes_servicio s JOIN perfiles_trabajador p ON p.usuario_id=$1 AND p.estado_verificacion='aprobado'
 WHERE s.cliente_id<>$1 AND s.estado IN ('publicada','recibiendo_ofertas') AND (s.modalidad='publica' OR s.trabajador_destino_id=$1)
 ORDER BY (EXISTS (SELECT 1 FROM trabajador_categorias WHERE trabajador_id=$1 AND categoria_id=s.categoria_id)
 AND EXISTS (SELECT 1 FROM trabajador_zonas_cobertura WHERE trabajador_id=$1 AND zona_id=s.zona_id)) DESC,
-s.urgente DESC,s.prioridad_nivel DESC,s.id DESC LIMIT 100`,
-      [usuarioId],
+s.urgente DESC,s.prioridad_nivel DESC,s.id DESC LIMIT $2 OFFSET $3`,
+      [usuarioId, limite, (pagina - 1) * limite],
     );
   }
 }

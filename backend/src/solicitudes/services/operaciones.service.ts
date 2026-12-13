@@ -19,7 +19,7 @@ export class OperacionesSolicitudesService {
     return this.repositorio.publicarDirecta(usuarioId, recursoId, categoriaId, zonaId, titulo, descripcion, urgente);
   }
 
-  explorar(usuarioId: string) {
-    return this.repositorio.explorar(usuarioId);
+  explorar(usuarioId: string, pagina: number, limite: number) {
+    return this.repositorio.explorar(usuarioId, pagina, limite);
   }
 }

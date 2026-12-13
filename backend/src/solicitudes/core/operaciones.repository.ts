@@ -10,5 +10,5 @@ export interface OperacionesSolicitudesRepository {
 
   publicarDirecta(usuarioId: string, recursoId: string, categoriaId: string, zonaId: string, titulo: string, descripcion: string, urgente: boolean): Promise<ResultadoSolicitudes | undefined>;
 
-  explorar(usuarioId: string): Promise<ResultadoSolicitudes[]>;
+  explorar(usuarioId: string, pagina: number, limite: number): Promise<ResultadoSolicitudes[]>;
 }

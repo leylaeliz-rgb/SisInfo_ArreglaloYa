@@ -1,25 +1,64 @@
-import { Controller, Req, UseGuards, Post, Patch, Put, Param, Body, Get } from '@nestjs/common';
+import { Controller, Req, UseGuards, Post, Patch, Put, Param, Body, Get, Query } from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiBody,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
 import { AuthGuard } from '../../auth/api/auth.guard';
 import type { SolicitudAutenticada } from '../../auth/api/auth.guard';
-import { resultado, exigirRol, id, texto, booleano } from '../../shared/api/validacion';
+import { resultado, exigirRol, id, texto, booleano, entero } from '../../shared/api/validacion';
 import { OperacionesSolicitudesService } from '../services/operaciones.service';
-import { ApiBearerAuth, ApiTags, ApiOperation, ApiParam, ApiBody, ApiOkResponse, ApiCreatedResponse, ApiBadRequestResponse, ApiUnauthorizedResponse, ApiForbiddenResponse, ApiNotFoundResponse, ApiConflictResponse } from '@nestjs/swagger';
 
 @ApiTags('Solicitudes')
 @ApiBearerAuth()
-@ApiUnauthorizedResponse({ description: 'Token ausente, inválido o vencido.' })
+@ApiUnauthorizedResponse({ description: 'Se requiere una sesión válida con token Bearer.' })
+@ApiForbiddenResponse({ description: 'El rol activo no permite esta operación.' })
 @Controller('solicitudes')
 @UseGuards(AuthGuard)
 export class OperacionesSolicitudesController {
   constructor(private readonly operaciones: OperacionesSolicitudesService) {}
 
-  @ApiOperation({ summary: 'Publicar una solicitud de servicio', description: 'Requiere rol activo cliente. El indicador de urgencia es opcional.' })
-  @ApiBody({ schema: { type: 'object', required: ['categoriaId', 'zonaId', 'titulo', 'descripcion'], properties: { categoriaId: { type: 'integer', minimum: 1 }, zonaId: { type: 'integer', minimum: 1 }, titulo: { type: 'string', maxLength: 150 }, descripcion: { type: 'string', maxLength: 4000 }, urgente: { type: 'boolean' } } } })
-  @ApiCreatedResponse({ description: 'Solicitud publicada.' })
-  @ApiBadRequestResponse({ description: 'Categoría, zona o datos de solicitud inválidos.' })
-  @ApiForbiddenResponse({ description: 'Se requiere el rol cliente.' })
-  @ApiConflictResponse({ description: 'No se pudo publicar con el estado actual de la cuenta.' })
   @Post()
+  @ApiOperation({
+    summary: 'Publicar una solicitud de servicio',
+    description: 'Requiere rol activo cliente. La solicitud queda disponible para trabajadores que coincidan.',
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        categoriaId: { type: 'string', example: '3', pattern: '^[1-9][0-9]{0,18}$' },
+        zonaId: { type: 'string', example: '2', pattern: '^[1-9][0-9]{0,18}$' },
+        titulo: { type: 'string', example: 'Reparación de grifo', minLength: 1, maxLength: 150 },
+        descripcion: { type: 'string', example: 'El grifo de la cocina tiene una fuga.', minLength: 1, maxLength: 4000 },
+        urgente: { type: 'boolean', example: false },
+      },
+      required: ['categoriaId', 'zonaId', 'titulo', 'descripcion', 'urgente'],
+    },
+  })
+  @ApiCreatedResponse({
+    description: 'Solicitud publicada.',
+    schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', example: '12' },
+        titulo: { type: 'string', example: 'Reparación de grifo' },
+        estado: { type: 'string', example: 'publicada' },
+      },
+      required: ['id', 'titulo', 'estado'],
+    },
+  })
+  @ApiBadRequestResponse({ description: 'Identificadores o datos de entrada inválidos.' })
+  @ApiConflictResponse({ description: 'La categoría o zona no existe o no está activa.' })
   publicar(
     @Req() solicitud: SolicitudAutenticada,
     @Body() cuerpo: Record<string, unknown> | undefined,
@@ -35,14 +74,41 @@ export class OperacionesSolicitudesController {
     ));
   }
 
-  @ApiOperation({ summary: 'Editar una solicitud propia', description: 'Requiere rol activo cliente.' })
-  @ApiParam({ name: 'id', description: 'Identificador de la solicitud', type: Number })
-  @ApiBody({ schema: { type: 'object', required: ['titulo', 'descripcion'], properties: { titulo: { type: 'string', maxLength: 150 }, descripcion: { type: 'string', maxLength: 4000 } } } })
-  @ApiOkResponse({ description: 'Solicitud actualizada.' })
-  @ApiBadRequestResponse({ description: 'Identificador o contenido no válido.' })
-  @ApiForbiddenResponse({ description: 'Se requiere el rol cliente o la solicitud no pertenece a la cuenta.' })
-  @ApiConflictResponse({ description: 'La solicitud no se puede editar en el estado actual.' })
   @Patch(':id')
+  @ApiOperation({
+    summary: 'Editar una solicitud publicada',
+    description: 'Requiere rol activo cliente. Solo se puede editar una solicitud propia publicada que aún no tenga cotizaciones.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Identificador de solicitud.',
+    schema: { type: 'string', pattern: '^[1-9][0-9]{0,18}$', example: '12' },
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        titulo: { type: 'string', example: 'Reparación de grifo', minLength: 1, maxLength: 150 },
+        descripcion: { type: 'string', example: 'El grifo de la cocina tiene una fuga.', minLength: 1, maxLength: 4000 },
+      },
+      required: ['titulo', 'descripcion'],
+    },
+  })
+  @ApiOkResponse({
+    description: 'Solicitud actualizada.',
+    schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', example: '12' },
+        titulo: { type: 'string', example: 'Reparación de grifo' },
+        descripcion: { type: 'string', example: 'El grifo de la cocina tiene una fuga.' },
+        estado: { type: 'string', example: 'publicada' },
+      },
+      required: ['id', 'titulo', 'descripcion', 'estado'],
+    },
+  })
+  @ApiBadRequestResponse({ description: 'Identificador o datos de entrada inválidos.' })
+  @ApiConflictResponse({ description: 'La solicitud no está disponible para editar.' })
   editar(
     @Req() solicitud: SolicitudAutenticada,
     @Param('id') recursoId: string,
@@ -57,14 +123,38 @@ export class OperacionesSolicitudesController {
     ));
   }
 
-  @ApiOperation({ summary: 'Cancelar una solicitud propia', description: 'Requiere rol activo cliente.' })
-  @ApiParam({ name: 'id', description: 'Identificador de la solicitud', type: Number })
-  @ApiBody({ schema: { type: 'object', required: ['motivo'], properties: { motivo: { type: 'string', maxLength: 1000 } } } })
-  @ApiOkResponse({ description: 'Solicitud cancelada.' })
-  @ApiBadRequestResponse({ description: 'Identificador o motivo no válido.' })
-  @ApiForbiddenResponse({ description: 'Se requiere rol cliente o la solicitud no pertenece a la cuenta.' })
-  @ApiConflictResponse({ description: 'La solicitud no se puede cancelar en el estado actual.' })
   @Put(':id/cancelacion')
+  @ApiOperation({
+    summary: 'Cancelar una solicitud de servicio',
+    description: 'Requiere rol activo cliente. Solo se pueden cancelar solicitudes propias publicadas o que estén recibiendo ofertas.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Identificador de solicitud.',
+    schema: { type: 'string', pattern: '^[1-9][0-9]{0,18}$', example: '12' },
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        motivo: { type: 'string', example: 'Ya no necesito el servicio.', minLength: 1, maxLength: 1000 },
+      },
+      required: ['motivo'],
+    },
+  })
+  @ApiOkResponse({
+    description: 'Solicitud cancelada.',
+    schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', example: '12' },
+        estado: { type: 'string', example: 'cancelada' },
+      },
+      required: ['id', 'estado'],
+    },
+  })
+  @ApiBadRequestResponse({ description: 'Identificador o motivo inválido.' })
+  @ApiConflictResponse({ description: 'La solicitud no está disponible para cancelar.' })
   cancelar(
     @Req() solicitud: SolicitudAutenticada,
     @Param('id') recursoId: string,
@@ -78,15 +168,45 @@ export class OperacionesSolicitudesController {
     ));
   }
 
-  @ApiOperation({ summary: 'Crear una solicitud dirigida a un trabajador', description: 'Requiere rol activo cliente.' })
-  @ApiParam({ name: 'id', description: 'Identificador del trabajador destinatario', type: Number })
-  @ApiBody({ schema: { type: 'object', required: ['categoriaId', 'zonaId', 'titulo', 'descripcion'], properties: { categoriaId: { type: 'integer', minimum: 1 }, zonaId: { type: 'integer', minimum: 1 }, titulo: { type: 'string', maxLength: 150 }, descripcion: { type: 'string', maxLength: 4000 }, urgente: { type: 'boolean' } } } })
-  @ApiCreatedResponse({ description: 'Solicitud dirigida publicada.' })
-  @ApiBadRequestResponse({ description: 'Identificador o datos de solicitud inválidos.' })
-  @ApiForbiddenResponse({ description: 'Se requiere el rol cliente.' })
-  @ApiNotFoundResponse({ description: 'Trabajador o ubicación no encontrados.' })
-  @ApiConflictResponse({ description: 'El trabajador no está disponible para recibir la solicitud.' })
   @Post('directas/:id')
+  @ApiOperation({
+    summary: 'Publicar una solicitud directa para un trabajador',
+    description: 'Requiere rol activo cliente. El identificador de la ruta corresponde al trabajador destinatario.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Identificador del trabajador destinatario.',
+    schema: { type: 'string', pattern: '^[1-9][0-9]{0,18}$', example: '8' },
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        categoriaId: { type: 'string', example: '3', pattern: '^[1-9][0-9]{0,18}$' },
+        zonaId: { type: 'string', example: '2', pattern: '^[1-9][0-9]{0,18}$' },
+        titulo: { type: 'string', example: 'Reparación de grifo', minLength: 1, maxLength: 150 },
+        descripcion: { type: 'string', example: 'El grifo de la cocina tiene una fuga.', minLength: 1, maxLength: 4000 },
+        urgente: { type: 'boolean', example: false },
+      },
+      required: ['categoriaId', 'zonaId', 'titulo', 'descripcion', 'urgente'],
+    },
+  })
+  @ApiCreatedResponse({
+    description: 'Solicitud directa publicada.',
+    schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', example: '12' },
+        estado: { type: 'string', example: 'publicada' },
+        titulo: { type: 'string', example: 'Reparación de grifo' },
+      },
+      required: ['id', 'estado', 'titulo'],
+    },
+  })
+  @ApiBadRequestResponse({ description: 'Identificadores o datos de entrada inválidos.' })
+  @ApiConflictResponse({
+    description: 'El trabajador no está disponible, no está aprobado o no coincide con la categoría y zona indicadas.',
+  })
   publicarDirecta(
     @Req() solicitud: SolicitudAutenticada,
     @Param('id') recursoId: string,
@@ -104,16 +224,56 @@ export class OperacionesSolicitudesController {
     ));
   }
 
-  @ApiOperation({ summary: 'Explorar solicitudes disponibles', description: 'Requiere rol activo trabajador.' })
-  @ApiOkResponse({ description: 'Solicitudes públicas compatibles con el trabajador.' })
-  @ApiForbiddenResponse({ description: 'Se requiere el rol trabajador.' })
   @Get('explorar')
+  @ApiOperation({
+    summary: 'Explorar solicitudes disponibles',
+    description: 'Requiere rol activo trabajador aprobado. Ordena primero las solicitudes que coinciden con sus categorías y zonas de cobertura.',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Número de página, comenzando en 1.',
+    schema: { type: 'integer', minimum: 1, default: 1 },
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Cantidad de solicitudes por página.',
+    schema: { type: 'integer', minimum: 1, maximum: 100, default: 10 },
+  })
+  @ApiOkResponse({
+    description: 'Solicitudes disponibles en la página solicitada.',
+    schema: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', example: '12' },
+          titulo: { type: 'string', example: 'Reparación de grifo' },
+          descripcion: { type: 'string', example: 'El grifo de la cocina tiene una fuga.' },
+          zona_id: { type: 'string', example: '2' },
+          categoria_id: { type: 'string', example: '3' },
+          modalidad: { type: 'string', example: 'publica', enum: ['publica', 'directa'] },
+          urgente: { type: 'boolean', example: false },
+          prioridad_nivel: { type: 'integer', example: 0 },
+        },
+        required: ['id', 'titulo', 'descripcion', 'zona_id', 'categoria_id', 'modalidad', 'urgente', 'prioridad_nivel'],
+      },
+    },
+  })
+  @ApiBadRequestResponse({ description: 'Los parámetros page y limit deben ser enteros dentro de los límites permitidos.' })
   explorar(
     @Req() solicitud: SolicitudAutenticada,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
     exigirRol(solicitud.user.rolActivo, 'trabajador');
+    const pagina = entero(1, Number.MAX_SAFE_INTEGER)(Number(page ?? '1'));
+    const limite = entero(1, 100)(Number(limit ?? '10'));
     return this.operaciones.explorar(
       solicitud.user.sub,
+      pagina,
+      limite,
     );
   }
 }
