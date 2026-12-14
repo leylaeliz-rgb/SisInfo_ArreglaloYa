@@ -26,6 +26,8 @@ cd SisInfo_ArreglaloYa
   - `database/scripts/02_bajas_auditables.sql`
   - `database/scripts/03_archivos_verificacion.sql`
   - `database/scripts/05_contenido_adjuntos.sql`
+  - `database/scripts/09_anticipo_qr_y_liquidaciones.sql`
+  - `database/scripts/11_revision_comprobantes_anticipo.sql`
 - Comprobar que aparezcan las tablas.
 - El archivo `04_datos_semilla.sql` contiene datos ficticios con contraseñas de relleno. Para probar el acceso, registrar las cuentas mediante la API o la pantalla de registro.
 

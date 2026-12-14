@@ -75,6 +75,7 @@ export class AdjuntosController {
         properties: {
           id: { type: 'string', example: '1b3c7169-cd81-4aff-bf8c-a1ff40e45b20', format: 'uuid' },
           nombre: { type: 'string', example: 'evidencia.jpg' },
+          estado_revision: { type: 'string', enum: ['pendiente', 'aprobado', 'rechazado'] },
         },
         required: ['id', 'nombre'],
       },
@@ -92,7 +93,7 @@ export class AdjuntosController {
   @ApiOperation({
     summary: 'Subir un archivo adjunto',
     description:
-      'Envía un archivo por petición, hasta 2 MiB. El titular puede añadir hasta cinco fotos PNG o JPEG a una solicitud publicada o que recibe ofertas. Los participantes pueden adjuntar comprobantes a un pago si el servicio sigue sin cancelar. El titular puede añadir evidencia a un reclamo pendiente o en revisión. Pagos y reclamos admiten también PDF.',
+      'Envía un archivo por petición, hasta 2 MiB. El titular puede añadir hasta cinco fotos PNG o JPEG a una solicitud publicada o que recibe ofertas. Los participantes pueden adjuntar comprobantes a un pago si el servicio sigue sin cancelar; los comprobantes de anticipos quedan pendientes de revisión administrativa. El titular puede añadir evidencia a un reclamo pendiente o en revisión. Pagos y reclamos admiten también PDF.',
   })
   @ApiParam({
     name: 'tipo',

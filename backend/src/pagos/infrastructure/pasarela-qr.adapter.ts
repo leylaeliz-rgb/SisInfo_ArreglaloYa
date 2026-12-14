@@ -24,6 +24,8 @@ export interface PasarelaQrPort {
   consultar(referencia: string): Promise<EstadoQr>;
 }
 
+export class OperacionQrNoEncontrada extends Error {}
+
 export const PASARELA_QR = Symbol('PASARELA_QR');
 
 import { Injectable } from '@nestjs/common';
@@ -62,7 +64,9 @@ export class PasarelaQrPruebaAdapter implements PasarelaQrPort {
     const operacion = this.operaciones.get(referencia);
 
     if (!operacion) {
-      throw new Error('No existe una operación QR con esa referencia');
+      throw new OperacionQrNoEncontrada(
+        'La operación no está disponible en la pasarela QR de prueba.',
+      );
     }
 
     if (Date.now() >= this.obtenerVencimiento(referencia)) {

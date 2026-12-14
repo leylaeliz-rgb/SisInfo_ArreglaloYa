@@ -368,7 +368,7 @@ CREATE TABLE IF NOT EXISTS confirmaciones_pago (
     pago_id             BIGINT NOT NULL REFERENCES pagos(id) ON DELETE RESTRICT,
     usuario_id          BIGINT NOT NULL REFERENCES usuarios(id) ON DELETE RESTRICT,
     tipo_confirmacion   VARCHAR(20) NOT NULL
-                        CHECK (tipo_confirmacion IN ('cliente_pago', 'trabajador_recepcion')),
+                        CHECK (tipo_confirmacion IN ('cliente_pago', 'trabajador_recepcion', 'administrador_pago')),
     confirmado_en       TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (pago_id, tipo_confirmacion)
 );
@@ -379,7 +379,13 @@ CREATE TABLE IF NOT EXISTS comprobantes_pago (
     nombre_archivo      VARCHAR(255) NOT NULL,
     almacenamiento_key  TEXT NOT NULL,
     subido_por          BIGINT NOT NULL REFERENCES usuarios(id) ON DELETE RESTRICT,
-    subido_en           TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    subido_en           TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    estado_revision     VARCHAR(15) NOT NULL DEFAULT 'pendiente'
+                        CHECK (estado_revision IN ('pendiente', 'aprobado', 'rechazado')),
+    revisado_por        BIGINT REFERENCES usuarios(id) ON DELETE RESTRICT,
+    revisado_en         TIMESTAMPTZ,
+    CHECK ((estado_revision = 'pendiente' AND revisado_por IS NULL AND revisado_en IS NULL)
+        OR (estado_revision IN ('aprobado', 'rechazado') AND revisado_por IS NOT NULL AND revisado_en IS NOT NULL))
 );
 
 /* Un comprobante adjunto NO confirma automáticamente el pago. */

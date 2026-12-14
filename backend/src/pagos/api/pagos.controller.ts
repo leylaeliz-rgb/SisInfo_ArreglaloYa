@@ -19,6 +19,7 @@ import {
 import { AuthGuard } from '../../auth/api/auth.guard';
 import type { SolicitudAutenticada } from '../../auth/api/auth.guard';
 import { AccionPago, PagoNoPermitido, ServicioInaccesible } from '../core/operaciones-pago';
+import { exigirRol, opcion } from '../../shared/api/validacion';
 import { ConsultarPagosService } from '../services/consultar.service';
 import { RegistrarPagoService } from '../services/registrar-pago.service';
 import { AnticipoQrService } from '../services/anticipo-qr.service';
@@ -35,6 +36,59 @@ export class PagosController {
     private readonly registro: RegistrarPagoService,
     private readonly anticipoQr: AnticipoQrService,
   ) {}
+
+  @Get('anticipos/comprobantes-pendientes')
+  @ApiOperation({
+    summary: 'Listar comprobantes de anticipo pendientes de revisión',
+    description: 'Requiere rol activo administrador.',
+  })
+  @ApiOkResponse({ description: 'Comprobantes pendientes de revisión administrativa.' })
+  async listarComprobantesAnticipo(@Req() solicitud: SolicitudAutenticada) {
+    exigirRol(solicitud.user.rolActivo, 'administrador');
+    return this.anticipoQr.listarComprobantesPendientes();
+  }
+
+  @Put(':pagoId/anticipo/comprobantes/:comprobanteId/revision')
+  @ApiOperation({
+    summary: 'Revisar un comprobante de anticipo',
+    description: 'Requiere rol activo administrador. Confirma el pago si recibió el anticipo; en caso contrario rechaza el comprobante y deja el anticipo sin confirmar.',
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        estado: { type: 'string', enum: ['recibido', 'no_recibido'] },
+      },
+      required: ['estado'],
+    },
+  })
+  @ApiOkResponse({ description: 'Comprobante revisado.' })
+  @ApiBadRequestResponse({ description: 'El identificador o estado no es válido.' })
+  @ApiConflictResponse({ description: 'El comprobante ya fue revisado o el anticipo no está pendiente.' })
+  async revisarComprobanteAnticipo(
+    @Req() solicitud: SolicitudAutenticada,
+    @Param('pagoId') pagoId: string,
+    @Param('comprobanteId') comprobanteId: string,
+    @Body('estado') estado: unknown,
+  ) {
+    exigirRol(solicitud.user.rolActivo, 'administrador');
+    this.validarId(pagoId);
+    this.validarId(comprobanteId);
+    const decision = opcion('recibido', 'no_recibido')(estado);
+    try {
+      return await this.anticipoQr.revisarComprobante(
+        pagoId,
+        comprobanteId,
+        solicitud.user.sub,
+        decision === 'recibido',
+      );
+    } catch (error) {
+      if (error instanceof PagoNoPermitido) {
+        throw new ConflictException(error.message);
+      }
+      throw error;
+    }
+  }
 
 @Post(':servicioId/anticipo/qr')
 @ApiOperation({
@@ -116,7 +170,7 @@ async generarAnticipoQr(
       moneda: { type: 'string', example: 'BOB' },
       referencia: { type: 'string', example: 'qr-ref-abc123' },
       estado: { type: 'string', enum: ['pendiente', 'confirmado', 'vencido'], example: 'pendiente' },
-      estado_pasarela: { type: 'string', enum: ['pendiente', 'confirmado', 'vencido'], example: 'pendiente' },
+      estado_pasarela: { type: 'string', enum: ['pendiente', 'confirmado', 'vencido', 'no_disponible'], example: 'pendiente' },
       fecha_vencimiento: { type: 'string', format: 'date-time', example: '2026-12-13T23:59:00.000Z' },
     },
     required: ['pago_id', 'servicio_id', 'monto', 'moneda', 'referencia', 'estado', 'estado_pasarela', 'fecha_vencimiento'],

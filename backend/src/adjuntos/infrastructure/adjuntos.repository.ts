@@ -42,8 +42,9 @@ export class AdjuntosTypeOrmRepository implements AdjuntosRepository {
         throw new AdjuntoNoPermitido();
       }
       const c = config[tipo];
+      const estadoRevision = tipo === 'pagos' ? ',estado_revision' : '';
       return tx.query(
-        `SELECT almacenamiento_key AS id,nombre_archivo AS nombre FROM ${c.tabla}
+        `SELECT almacenamiento_key AS id,nombre_archivo AS nombre${estadoRevision} FROM ${c.tabla}
          WHERE ${c.padre}=$1 ORDER BY id`, [recursoId],
       );
     });

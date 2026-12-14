@@ -9,6 +9,8 @@ import {
   DatosAnticipoQr,
   DatosQrGenerado,
   AnticipoQrRegistrado,
+  ComprobanteAnticipoPendiente,
+  ResultadoRevisionComprobanteAnticipo,
 } from '../core/anticipo-qr.repository';
 
 const columnas = 'id, servicio_id, tipo, monto, moneda, metodo, estado';
@@ -362,6 +364,86 @@ async actualizarEstadoQr(
       id: String(pago.id),
       servicio_id: String(pago.servicio_id),
     };
+  }
+
+  listarComprobantesPendientes(): Promise<ComprobanteAnticipoPendiente[]> {
+    return this.db.query(
+      `SELECT p.id::text AS pago_id, c.id::text AS comprobante_id,
+              s.id::text AS servicio_id, u.nombre_completo AS cliente,
+              ss.titulo, p.monto::text AS monto, p.moneda,
+              c.nombre_archivo, c.subido_en
+       FROM comprobantes_pago c
+       JOIN pagos p ON p.id = c.pago_id
+       JOIN servicios s ON s.id = p.servicio_id
+       JOIN solicitudes_servicio ss ON ss.id = s.solicitud_id
+       JOIN usuarios u ON u.id = s.cliente_id
+       WHERE p.tipo = 'anticipo' AND p.estado IN ('pendiente', 'vencido')
+         AND c.estado_revision = 'pendiente'
+       ORDER BY c.subido_en ASC
+       LIMIT 200`,
+    );
+  }
+
+  async revisarComprobante(
+    pagoId: string,
+    comprobanteId: string,
+    administradorId: string,
+    recibido: boolean,
+  ): Promise<ResultadoRevisionComprobanteAnticipo | null> {
+    return this.db.transaction(async tx => {
+      const [comprobante] = await tx.query(
+        `SELECT c.id, p.id AS pago_id, p.servicio_id, p.monto::text AS monto,
+                p.moneda, p.referencia_pasarela, p.qr_vence_en, p.estado
+         FROM comprobantes_pago c
+         JOIN pagos p ON p.id = c.pago_id
+         WHERE p.id = $1 AND c.id = $2 AND p.tipo = 'anticipo'
+           AND p.metodo = 'qr_pasarela' AND p.estado IN ('pendiente', 'vencido')
+           AND c.estado_revision = 'pendiente'
+         FOR UPDATE OF p, c`,
+        [pagoId, comprobanteId],
+      );
+      if (!comprobante) return null;
+
+      if (!recibido) {
+        await tx.query(
+          `UPDATE comprobantes_pago
+           SET estado_revision = 'rechazado', revisado_por = $2, revisado_en = NOW()
+           WHERE id = $1`,
+          [comprobanteId, administradorId],
+        );
+        return {
+          pago_id: String(comprobante.pago_id),
+          estado_pago: comprobante.estado,
+          estado_comprobante: 'rechazado',
+        };
+      }
+
+      const [actualizado] = await tx.query(
+        `UPDATE pagos SET estado = 'confirmado', confirmado_en = NOW()
+         WHERE id = $1 AND estado IN ('pendiente', 'vencido')
+         RETURNING id, servicio_id, monto::text AS monto, moneda,
+                   referencia_pasarela, qr_vence_en, estado`,
+        [pagoId],
+      );
+      if (!actualizado) return null;
+      await tx.query(
+        `UPDATE comprobantes_pago
+         SET estado_revision = 'aprobado', revisado_por = $2, revisado_en = NOW()
+         WHERE id = $1`,
+        [comprobanteId, administradorId],
+      );
+      await tx.query(
+        `INSERT INTO confirmaciones_pago (pago_id, usuario_id, tipo_confirmacion)
+         VALUES ($1, $2, 'administrador_pago')
+         ON CONFLICT (pago_id, tipo_confirmacion) DO NOTHING`,
+        [pagoId, administradorId],
+      );
+      return {
+        pago_id: String(actualizado.id),
+        estado_pago: actualizado.estado,
+        estado_comprobante: 'aprobado',
+      };
+    });
   }
 
   private async confirmar(tx: EntityManager, pagoId: string, usuarioId: string, tipo: string) {

@@ -1,5 +1,9 @@
 export type TipoAdjunto = 'solicitudes' | 'pagos' | 'reclamos';
-export interface ArchivoAdjunto { id: string; nombre: string; }
+export interface ArchivoAdjunto {
+  id: string;
+  nombre: string;
+  estado_revision?: 'pendiente' | 'aprobado' | 'rechazado';
+}
 export interface ContenidoAdjunto extends ArchivoAdjunto { contenido: Buffer; }
 export class AdjuntoNoPermitido extends Error {}
 export interface AdjuntosRepository {

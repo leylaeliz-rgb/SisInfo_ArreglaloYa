@@ -2,12 +2,15 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import type {
   AnticipoQrRepository,
+  ComprobanteAnticipoPendiente,
+  ResultadoRevisionComprobanteAnticipo,
 } from '../core/anticipo-qr.repository';
 
 import { PagoNoPermitido } from '../core/operaciones-pago';
 
 import {
   PASARELA_QR,
+  OperacionQrNoEncontrada,
 } from '../infrastructure/pasarela-qr.adapter';
 
 import type {
@@ -56,6 +59,30 @@ export class AnticipoQrService {
     };
   }
 
+  listarComprobantesPendientes(): Promise<ComprobanteAnticipoPendiente[]> {
+    return this.repositorio.listarComprobantesPendientes();
+  }
+
+  async revisarComprobante(
+    pagoId: string,
+    comprobanteId: string,
+    administradorId: string,
+    recibido: boolean,
+  ): Promise<ResultadoRevisionComprobanteAnticipo> {
+    const pago = await this.repositorio.revisarComprobante(
+      pagoId,
+      comprobanteId,
+      administradorId,
+      recibido,
+    );
+    if (!pago) {
+      throw new PagoNoPermitido(
+        'El comprobante ya fue revisado o el anticipo no está pendiente.',
+      );
+    }
+    return pago;
+  }
+
 async consultarEstado(servicioId: string, usuarioId: string) {
   const pago = await this.repositorio.obtenerQr(servicioId, usuarioId);
 
@@ -65,10 +92,23 @@ async consultarEstado(servicioId: string, usuarioId: string) {
     );
   }
 
-  // Consultamos el estado directamente en la pasarela.
-  const estadoPasarela = await this.pasarela.consultar(
-    pago.referencia_pasarela,
-  );
+  // El adaptador de prueba guarda sus operaciones en memoria y las pierde al reiniciar.
+  let estadoPasarela;
+  try {
+    estadoPasarela = await this.pasarela.consultar(pago.referencia_pasarela);
+  } catch (error) {
+    if (!(error instanceof OperacionQrNoEncontrada)) throw error;
+    return {
+      pago_id: pago.id,
+      servicio_id: pago.servicio_id,
+      monto: pago.monto,
+      moneda: pago.moneda,
+      referencia: pago.referencia_pasarela,
+      estado: pago.estado,
+      estado_pasarela: 'no_disponible',
+      fecha_vencimiento: pago.qr_vence_en,
+    };
+  }
 
   // Validamos la referencia.
   if (estadoPasarela.referencia !== pago.referencia_pasarela) {

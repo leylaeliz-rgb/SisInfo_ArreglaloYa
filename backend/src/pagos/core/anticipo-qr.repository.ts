@@ -22,6 +22,24 @@ export interface AnticipoQrRegistrado {
   estado: 'pendiente' | 'confirmado' | 'vencido';
 }
 
+export interface ComprobanteAnticipoPendiente {
+  pago_id: string;
+  comprobante_id: string;
+  servicio_id: string;
+  cliente: string;
+  titulo: string;
+  monto: string;
+  moneda: string;
+  nombre_archivo: string;
+  subido_en: Date;
+}
+
+export interface ResultadoRevisionComprobanteAnticipo {
+  pago_id: string;
+  estado_pago: 'pendiente' | 'vencido' | 'confirmado';
+  estado_comprobante: 'aprobado' | 'rechazado';
+}
+
 export interface AnticipoQrRepository {
   obtenerDatosParaQr(
     servicioId: string,
@@ -42,9 +60,18 @@ export interface AnticipoQrRepository {
   ): Promise<AnticipoQrRegistrado | null>;
   
   actualizarEstadoQr(
-  servicioId: string,
-  usuarioId: string,
-  referencia: string,
-  estado: 'confirmado' | 'vencido',
-): Promise<AnticipoQrRegistrado | null>;
+    servicioId: string,
+    usuarioId: string,
+    referencia: string,
+    estado: 'confirmado' | 'vencido',
+  ): Promise<AnticipoQrRegistrado | null>;
+
+  listarComprobantesPendientes(): Promise<ComprobanteAnticipoPendiente[]>;
+
+  revisarComprobante(
+    pagoId: string,
+    comprobanteId: string,
+    administradorId: string,
+    recibido: boolean,
+  ): Promise<ResultadoRevisionComprobanteAnticipo | null>;
 }
