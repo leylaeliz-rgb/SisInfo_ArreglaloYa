@@ -9,6 +9,7 @@
 <div class="fila pestañas" role="group" aria-label="Secciones de gestión">
 @if (admin) {
 <button class="btn-sec" [class.activo]="pestana === 'verificaciones'" (click)="pestana='verificaciones'">Verificaciones</button>
+<button class="btn-sec" [class.activo]="pestana === 'comprobantes'" (click)="pestana='comprobantes'">Comprobantes de anticipo</button>
 <button class="btn-sec" [class.activo]="pestana === 'liquidaciones'" (click)="pestana='liquidaciones'">Liquidaciones</button>
 }
 <button class="btn-sec" [class.activo]="pestana === 'reclamos'" (click)="pestana='reclamos'">Reclamos</button>
@@ -27,6 +28,23 @@
 <button class="btn" (click)="registrarTransferencia(l)">Registrar transferencia</button>
 </article>
 } @empty { <p>No hay liquidaciones pendientes.</p> }
+</section>
+}
+@if (admin && pestana === 'comprobantes') {
+<section class="tarjeta"><h2>Comprobantes de anticipo por revisar</h2>
+<p>Abre cada archivo y confirma si el dinero llegó a la cuenta de la plataforma.</p>
+@for (c of comprobantesAnticipo; track c.comprobante_id) {
+<article class="item-detalle"><h3>{{ c.titulo }} · Servicio #{{ c.servicio_id }}</h3>
+<p>Cliente: {{ c.cliente }}</p>
+<p>Anticipo: <strong>{{ c.monto | currency:c.moneda }}</strong> · Archivo: {{ c.nombre_archivo }}</p>
+<p>Subido: {{ c.subido_en | date:'medium' }}</p>
+<app-adjuntos tipo="pagos" [recurso]="c.pago_id" [revisionAnticipo]="true" />
+<div class="fila">
+  <button class="btn" (click)="revisarComprobanteAnticipo(c, true)">Sí, recibimos el anticipo</button>
+  <button class="btn-peligro" (click)="revisarComprobanteAnticipo(c, false)">No, no se recibió</button>
+</div>
+</article>
+} @empty { <p>No hay comprobantes de anticipo pendientes de revisión.</p> }
 </section>
 }
 @if (admin && pestana === 'verificaciones') {

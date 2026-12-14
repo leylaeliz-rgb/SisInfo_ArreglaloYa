@@ -68,8 +68,16 @@
           <p class="ayuda">Referencia/código del proveedor: <code>{{ q.qr }}</code></p>
         }
         @if (q.fecha_vencimiento) { <p>Vence: {{ q.fecha_vencimiento | date:'short' }}</p> }
+        @if (q.estado_pasarela === 'no_disponible' && q.estado === 'pendiente') {
+          <p class="ayuda" role="status">La pasarela de prueba perdió el estado al reiniciar el backend. El anticipo sigue pendiente; puedes subir el comprobante para que administración lo revise.</p>
+        }
         <button class="btn-sec" (click)="consultarAnticipoQr(s)">Consultar estado del pago</button>
-        <p class="ayuda">El estado se confirma al consultar la pasarela. El inicio del trabajo permanece bloqueado hasta el pago confirmado.</p>
+        @if (q.estado === 'pendiente') {
+          <h4>Comprobante de anticipo</h4>
+          <p class="ayuda">Sube el comprobante de transferencia. Administración revisará si recibió el anticipo; el pago no se confirma hasta esa revisión.</p>
+          <app-adjuntos tipo="pagos" [recurso]="q.pago_id" [editar]="true" [revisionAnticipo]="true" />
+        }
+        <p class="ayuda">El inicio del trabajo permanece bloqueado hasta que la pasarela o administración confirme el pago.</p>
       </aside>
     }
   }
@@ -126,7 +134,7 @@
 }
 <h3>Pagos registrados</h3>
 @for (p of s.pagos; track p.id) { <p>{{ p.tipo }} · {{ p.monto | currency:'BOB' }} · {{ p.estado }} · {{ p.metodo }}</p>
-<app-adjuntos tipo="pagos" [recurso]="p.id" [editar]="s.estado !== 'cancelado'" />
+@if (p.tipo !== 'anticipo') { <app-adjuntos tipo="pagos" [recurso]="p.id" [editar]="s.estado !== 'cancelado'" /> }
 }
 @empty { <p class="ayuda">Sin pagos registrados.</p> }
 <h3>Historial de precios</h3>

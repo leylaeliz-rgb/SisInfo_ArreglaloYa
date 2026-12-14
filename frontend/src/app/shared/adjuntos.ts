@@ -5,7 +5,11 @@ import { ProyectoApi } from '../core/services/proyecto-api.service';
 import { environment } from '../../environments/environment';
 import { mensajeError } from '../core/utils/errores';
 
-interface Archivo { id: string; nombre: string; }
+interface Archivo {
+  id: string;
+  nombre: string;
+  estado_revision?: 'pendiente' | 'aprobado' | 'rechazado';
+}
 @Component({
   selector: 'app-adjuntos',
   template: `
@@ -13,7 +17,13 @@ interface Archivo { id: string; nombre: string; }
       @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
       @if (mensaje()) { <p class="exito" role="status">{{ mensaje() }}</p> }
       @if (cargando()) { <p role="status">Cargando archivos…</p> }
-      @for (a of archivos(); track a.id) { <p><button type="button" class="btn-link" [disabled]="ocupado()" (click)="descargar(a)">{{ a.nombre }}</button></p> }
+      @for (a of archivos(); track a.id) {
+        <p><button type="button" class="btn-link" [disabled]="ocupado()" (click)="descargar(a)">{{ a.nombre }}</button>
+          @if (revisionAnticipo() && a.estado_revision) {
+            <span class="estado-cotizacion">{{ a.estado_revision === 'pendiente' ? 'Pendiente de revisión' : a.estado_revision === 'aprobado' ? 'Aprobado' : 'Rechazado' }}</span>
+          }
+        </p>
+      }
       @empty { @if (!cargando()) { <p class="ayuda">Sin archivos adjuntos.</p> } }
       @if (editar()) {
         <p class="ayuda">{{ tipo() === 'solicitudes' ? 'Hasta cinco imágenes PNG o JPEG.' : 'PDF, PNG o JPEG.' }} Máximo 2 MiB por archivo.</p>
@@ -27,6 +37,7 @@ export class Adjuntos implements OnChanges {
   tipo = input.required<'solicitudes' | 'pagos' | 'reclamos'>();
   recurso = input.required<string>();
   editar = input(false);
+  revisionAnticipo = input(false);
   private readonly api = inject(ProyectoApi);
   private readonly http = inject(HttpClient);
   archivos = signal<Archivo[]>([]);

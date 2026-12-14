@@ -51,6 +51,11 @@ export interface AnticipoQr {
   referencia: string; estado: string; estado_pasarela: string;
   qr?: string; fecha_vencimiento: string | null;
 }
+export interface ComprobanteAnticipoPendiente {
+  pago_id: string; comprobante_id: string; servicio_id: string;
+  cliente: string; titulo: string; monto: string; moneda: string;
+  nombre_archivo: string; subido_en: string;
+}
 interface AnticipoQrGenerado {
   id: string; servicio_id: string; monto: string; moneda: string;
   referencia_pasarela: string; estado: string; qr: string; fecha_vencimiento: string;
