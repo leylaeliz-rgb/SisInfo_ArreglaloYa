@@ -6,11 +6,29 @@
 </button></header>
 <app-feedback [error]="error()" [mensaje]="mensaje()" [ocupado]="ocupado()" />
 @if (auth.rolActivo() === 'trabajador') {
-<section class="tarjeta"><h2>Mis liquidaciones</h2>
+<section class="tarjeta">
+<div class="titulo-seccion">
+  <div><p class="sobre-titulo">BILLETERA</p><h2>Saldo de tus liquidaciones</h2>
+    <p>Consulta lo pendiente de transferencia y lo que ya fue pagado.</p></div>
+  <span class="contador">{{ liquidaciones.length }} movimientos</span>
+</div>
+@if (resumenLiquidaciones.length) {
+<div class="resumen-dinero">
+  @for (saldo of resumenLiquidaciones; track saldo.moneda) {
+    <div><small>Saldo pendiente · {{ saldo.moneda }}</small><strong>{{ saldo.pendiente | currency:saldo.moneda }}</strong></div>
+    <div><small>Ya transferido · {{ saldo.moneda }}</small><strong>{{ saldo.pagada | currency:saldo.moneda }}</strong></div>
+  }
+</div>
+} @else {
+  <p class="vacio">Tu saldo pendiente es 0.00 BOB. Aún no tienes liquidaciones registradas.</p>
+}
+<p class="ayuda">El saldo pendiente corresponde a transferencias de liquidaciones aún no registradas por administración; no es un saldo disponible para pagar servicios.</p>
+</section>
+<section class="tarjeta"><h2>Detalle de liquidaciones</h2>
 @for (l of liquidaciones; track l.id) {
   <article class="oferta"><h3>Servicio #{{ l.servicio_id }} · {{ l.estado }}</h3>
-    <p>Precio final {{ l.precio_final | currency:'BOB' }} · Comisión {{ l.monto_comision | currency:'BOB' }}</p>
-    <p>Transferencia neta: <strong>{{ l.monto_transferir | currency:'BOB' }}</strong></p>
+    <p>Precio final {{ l.precio_final | currency:l.moneda }} · Comisión {{ l.monto_comision | currency:l.moneda }}</p>
+    <p>Transferencia neta: <strong>{{ l.monto_transferir | currency:l.moneda }}</strong></p>
     @if (l.referencia_transferencia) { <p>Referencia de transferencia: {{ l.referencia_transferencia }}</p> }
   </article>
 } @empty { <p class="ayuda">Aún no tienes liquidaciones registradas.</p> }
