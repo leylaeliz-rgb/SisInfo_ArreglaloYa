@@ -242,7 +242,7 @@ export class OperacionesPagoTypeOrmRepository
       }
 
       if (existente) {
-        const [renovado] = await tx.query(
+        const [[renovado]] = await tx.query(
           `UPDATE pagos
            SET estado = 'pendiente', referencia_pasarela = $2, qr_vence_en = $3,
                confirmado_en = NULL
@@ -314,9 +314,9 @@ async actualizarEstadoQr(
     if (pago.estado === 'pendiente') {
       await tx.query(
         `UPDATE pagos
-         SET estado = $2,
+         SET estado = $2::varchar,
              confirmado_en = CASE
-               WHEN $2 = 'confirmado' THEN COALESCE(confirmado_en, NOW())
+               WHEN $2::varchar = 'confirmado' THEN COALESCE(confirmado_en, NOW())
                ELSE confirmado_en
              END
          WHERE id = $1
