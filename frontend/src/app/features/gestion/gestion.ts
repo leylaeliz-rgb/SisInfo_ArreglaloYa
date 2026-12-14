@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Pantalla } from '../../shared/pantalla';
 import { Feedback } from '../../shared/feedback';
-import { Verificacion, Reclamo, Apelacion, Documento, Servicio, HistorialAsignacionReclamo, Liquidacion } from '../../core/services/proyecto-api.service';
+import { Verificacion, Reclamo, Apelacion, Documento, Servicio, HistorialAsignacionReclamo, Liquidacion, ComprobanteAnticipoPendiente } from '../../core/services/proyecto-api.service';
 
 @Component({
   imports: [FormsModule, CurrencyPipe, DatePipe, Feedback, Adjuntos],
@@ -16,6 +16,7 @@ export class GestionPage extends Pantalla implements OnInit {
   apelaciones: Apelacion[] = [];
   servicios: Servicio[] = [];
   liquidaciones: Liquidacion[] = [];
+  comprobantesAnticipo: ComprobanteAnticipoPendiente[] = [];
   referenciasTransferencia: Record<string, string> = {};
   pestana = 'reclamos';
   seleccionado: Verificacion | null = null;
@@ -47,14 +48,16 @@ export class GestionPage extends Pantalla implements OnInit {
   }
   actualizar() { return this.realizar(() => this.cargar(), ''); }
   async cargar() {
-    const [verificaciones, reclamos, apelaciones, servicios, liquidaciones] = await Promise.all([
+    const [verificaciones, reclamos, apelaciones, servicios, liquidaciones, comprobantesAnticipo] = await Promise.all([
       this.api.get<Verificacion[]>('/panel/verificaciones'), this.api.get<Reclamo[]>('/panel/reclamos'),
       this.api.get<Apelacion[]>('/panel/apelaciones'), this.api.get<Servicio[]>('/panel/servicios'),
       this.admin ? this.api.liquidacionesPendientes() : Promise.resolve([] as Liquidacion[]),
+      this.admin ? this.api.get<ComprobanteAnticipoPendiente[]>('/pagos/anticipos/comprobantes-pendientes') : Promise.resolve([] as ComprobanteAnticipoPendiente[]),
     ]);
     this.verificaciones = verificaciones; this.reclamos = reclamos; this.apelaciones = apelaciones;
     this.servicios = servicios.filter(s => s.estado === 'finalizado');
     this.liquidaciones = liquidaciones;
+    this.comprobantesAnticipo = comprobantesAnticipo;
     if (this.seleccionado) this.seleccionado = verificaciones.find(v => v.id === this.seleccionado?.id) ?? null;
   }
   descargar(d: Documento) { void this.realizar(() => this.api.descargar(d.id), ''); }
@@ -75,6 +78,21 @@ export class GestionPage extends Pantalla implements OnInit {
       delete this.referenciasTransferencia[l.id];
       await this.cargar();
     }, 'Transferencia registrada y liquidación marcada como pagada.');
+  }
+
+  revisarComprobanteAnticipo(c: ComprobanteAnticipoPendiente, recibido: boolean) {
+    const mensaje = recibido
+      ? '¿Confirmas que recibiste el anticipo? El pago quedará confirmado.'
+      : '¿Confirmas que no recibiste el anticipo? El comprobante será rechazado y el pago seguirá pendiente.';
+    if (!confirm(mensaje)) return;
+    void this.realizar(async () => {
+      await this.api.enviar(
+        'PUT',
+        '/pagos/' + c.pago_id + '/anticipo/comprobantes/' + c.comprobante_id + '/revision',
+        { estado: recibido ? 'recibido' : 'no_recibido' },
+      );
+      await this.cargar();
+    }, recibido ? 'Anticipo confirmado.' : 'Comprobante rechazado; el anticipo no fue confirmado.');
   }
 
 
