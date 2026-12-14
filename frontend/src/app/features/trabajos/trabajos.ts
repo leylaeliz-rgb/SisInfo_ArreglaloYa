@@ -71,6 +71,7 @@ export class TrabajosPage extends Pantalla implements OnInit {
     return this.realizar(async () => {
       const estado = await this.api.consultarAnticipoQr(s.id);
       this.anticiposQr = { ...this.anticiposQr, [s.id]: { ...this.qr(s), ...estado } };
+      if (estado.estado !== this.pago(s, 'anticipo')?.estado) await this.cargar();
     }, '');
   }
   generarAnticipoQr(s: Servicio) {
