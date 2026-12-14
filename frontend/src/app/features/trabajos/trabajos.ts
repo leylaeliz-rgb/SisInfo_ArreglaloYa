@@ -41,6 +41,21 @@ export class TrabajosPage extends Pantalla implements OnInit {
     }
     if (this.seleccionado) this.seleccionado = datos.find(s => s.id === this.seleccionado?.id) ?? null;
   }
+  get resumenLiquidaciones(): { moneda: string; pendiente: number; pagada: number }[] {
+    const totales = new Map<string, { pendiente: number; pagada: number }>();
+    for (const liquidacion of this.liquidaciones) {
+      const total = totales.get(liquidacion.moneda) ?? { pendiente: 0, pagada: 0 };
+      const montoCentavos = Math.round(Number(liquidacion.monto_transferir) * 100);
+      if (liquidacion.estado === 'pendiente') total.pendiente += montoCentavos;
+      else total.pagada += montoCentavos;
+      totales.set(liquidacion.moneda, total);
+    }
+    return Array.from(totales, ([moneda, total]) => ({
+      moneda,
+      pendiente: total.pendiente / 100,
+      pagada: total.pagada / 100,
+    }));
+  }
   get visibles() { return this.servicios.filter(s => !this.filtro || s.estado === this.filtro); }
   get esCliente() { return this.auth.rolActivo() === 'cliente'; }
   pago(s: Servicio, tipo: string) { return s.pagos.find(p => p.tipo === tipo); }
