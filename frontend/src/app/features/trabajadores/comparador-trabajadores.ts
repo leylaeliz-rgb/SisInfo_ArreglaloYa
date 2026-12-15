@@ -1,5 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { Pantalla } from '../../shared/pantalla';
 import { Feedback } from '../../shared/feedback';
 import { Trabajador } from '../../core/services/proyecto-api.service';
@@ -66,12 +67,16 @@ import { Trabajador } from '../../core/services/proyecto-api.service';
                 <tr><th scope="row">Zona base</th><td>{{ trabajadorA.zona || 'Sin zona registrada' }}</td><td>{{ trabajadorB.zona || 'Sin zona registrada' }}</td></tr>
                 <tr><th scope="row">Especialidades</th><td>{{ etiquetas(trabajadorA) }}</td><td>{{ etiquetas(trabajadorB) }}</td></tr>
                 <tr><th scope="row">Descripción profesional</th><td>{{ trabajadorA.descripcion?.trim() || 'Sin descripción disponible' }}</td><td>{{ trabajadorB.descripcion?.trim() || 'Sin descripción disponible' }}</td></tr>
-                <tr><th scope="row">Calificación promedio</th><td>{{ promedio(trabajadorA) }}</td><td>{{ promedio(trabajadorB) }}</td></tr>
+                <tr><th scope="row">Calificación promedio</th><td><span class="estrellas-calificacion" [attr.aria-label]="promedio(trabajadorA)">{{ estrellas(trabajadorA) }}</span> <span class="texto-promedio">{{ promedio(trabajadorA) }}</span></td><td><span class="estrellas-calificacion" [attr.aria-label]="promedio(trabajadorB)">{{ estrellas(trabajadorB) }}</span> <span class="texto-promedio">{{ promedio(trabajadorB) }}</span></td></tr>
                 <tr><th scope="row">Cantidad de calificaciones</th><td>{{ trabajadorA.reputacion_total }}</td><td>{{ trabajadorB.reputacion_total }}</td></tr>
                 <tr><th scope="row">Servicios finalizados</th><td>{{ trabajadorA.servicios_finalizados }}</td><td>{{ trabajadorB.servicios_finalizados }}</td></tr>
                 <tr><th scope="row">Reclamos registrados</th><td>{{ trabajadorA.reclamos_totales }}</td><td>{{ trabajadorB.reclamos_totales }}</td></tr>
                 <tr><th scope="row">Reclamos concluidos</th><td>{{ trabajadorA.reclamos_resueltos }}</td><td>{{ trabajadorB.reclamos_resueltos }}</td></tr>
               </tbody>
+              <tfoot><tr><th scope="row">Solicitar cotización</th>
+                <td><button class="btn-elegir-trabajador" type="button" (click)="solicitar(trabajadorA)">Solicitar a {{ trabajadorA.nombre_completo }}</button></td>
+                <td><button class="btn-elegir-trabajador" type="button" (click)="solicitar(trabajadorB)">Solicitar a {{ trabajadorB.nombre_completo }}</button></td>
+              </tr></tfoot>
             </table>
           </div>
           <p class="ayuda">Las calificaciones incluyen valoraciones vigentes de servicios finalizados. Los reclamos muestran los casos registrados y cuántos concluyeron (resueltos o rechazados); un reclamo por sí solo no determina responsabilidad. Si no hay historial, los conteos aparecen en cero.</p>
@@ -91,13 +96,27 @@ import { Trabajador } from '../../core/services/proyecto-api.service';
     :host .btn-comparador-accion:hover { background: #ad3510; border-color: #ad3510; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(146, 42, 12, .3); }
     :host .btn-comparador-accion:focus-visible { outline: 3px solid #ffb27c; outline-offset: 3px; }
     :host .btn-comparador-accion:disabled { opacity: .58; cursor: not-allowed; transform: none; box-shadow: none; }
+    :host .tabla-comparacion { border-collapse: separate; border-spacing: 0; border: 1px solid #ead5c2; border-radius: 16px; overflow: hidden; }
+    :host .tabla-comparacion caption { padding: .8rem; color: #754329; font-weight: 700; font-size: .95rem; }
+    :host #titulo-comparacion { font-family: Georgia, 'Times New Roman', serif; font-size: clamp(1.55rem, 3vw, 2rem); letter-spacing: -.025em; }
+    :host .tabla-comparacion thead th { padding: 1.1rem .9rem; color: #fff; background: #773b24; font-size: 1rem; font-weight: 800; }
+    :host .tabla-comparacion thead th:not(:first-child) { font-size: 1.08rem; letter-spacing: .015em; }
     :host .tabla-comparacion td { min-width: 190px; vertical-align: top; }
+    :host .tabla-comparacion tbody td { line-height: 1.6; }
+    :host .texto-promedio { color: #70452f; font-size: .92rem; font-weight: 700; }
     :host .tabla-comparacion tbody tr:nth-child(even) { background: #fff8f0; }
     :host .tabla-comparacion tbody th { min-width: 185px; }
     :host .estado-aprobado { color: #236b39; font-weight: 750; }
+    :host .estrellas-calificacion { color: #b85b00; font-size: 1.2rem; letter-spacing: .08em; white-space: nowrap; }
+    :host .tabla-comparacion tfoot th, :host .tabla-comparacion tfoot td { padding: 1rem; background: #fff0e3; border-top: 2px solid #edc3a3; }
+    :host .btn-elegir-trabajador { width: 100%; min-height: 46px; padding: .75rem 1rem; border: 0; border-radius: 11px; background: #d94816; color: #fff; font: inherit; font-weight: 800; cursor: pointer; box-shadow: 0 4px 12px rgba(146,42,12,.2); transition: background .18s ease, transform .18s ease; }
+    :host .btn-elegir-trabajador:hover { background: #ad3510; transform: translateY(-1px); }
+    :host .btn-elegir-trabajador:focus-visible { outline: 3px solid #ffb27c; outline-offset: 3px; }
+    @media (max-width: 640px) { :host .tabla-comparacion td, :host .tabla-comparacion thead th { min-width: 155px; } }
   `],
 })
 export class ComparadorTrabajadores extends Pantalla implements OnInit {
+  private readonly router = inject(Router);
   trabajadores: Trabajador[] = [];
   trabajadorAId = '';
   trabajadorBId = '';
@@ -129,5 +148,15 @@ export class ComparadorTrabajadores extends Pantalla implements OnInit {
 
   promedio(trabajador: Trabajador) {
     return trabajador.reputacion_promedio == null ? 'Sin calificaciones' : `${trabajador.reputacion_promedio.toFixed(2)} de 5 estrellas`;
+  }
+
+  estrellas(trabajador: Trabajador) {
+    if (trabajador.reputacion_promedio == null) return '☆☆☆☆☆';
+    const llenas = Math.round(trabajador.reputacion_promedio);
+    return '★'.repeat(llenas) + '☆'.repeat(5 - llenas);
+  }
+
+  solicitar(trabajador: Trabajador) {
+    void this.router.navigate(['/solicitudes'], { queryParams: { trabajador: trabajador.id } });
   }
 }

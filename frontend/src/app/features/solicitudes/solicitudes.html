@@ -18,6 +18,7 @@
 @if (auth.rolActivo() === 'cliente') {
 <section class="tarjeta"><h2>{{ editarId ? 'Editar solicitud' : '¿Qué necesitas resolver?' }}</h2>
 <form (ngSubmit)="guardar()">
+  @if (destinatario) { <p class="ayuda">La solicitud se dirigirá al trabajador seleccionado. Completa el oficio, la zona y los detalles del trabajo.</p> }
   <div class="rejilla-formularios">
   <label class="campo">Categoría<select name="categoria" [(ngModel)]="categoria" required [disabled]="!!editarId">
     <option value="" disabled>Selecciona un oficio</option>
