@@ -13,6 +13,9 @@
     @if (auth.autenticado()) {
       <a routerLink="/perfil" routerLinkActive="activo">Perfil</a>
       <a routerLink="/calificaciones" routerLinkActive="activo">Calificaciones</a>
+      @if (auth.rolActivo() === 'cliente') {
+        <a routerLink="/comparar-trabajadores" routerLinkActive="activo">Comparar trabajadores</a>
+      }
       @if (auth.rolActivo() !== 'administrador') {
         <a routerLink="/solicitudes" routerLinkActive="activo">Solicitudes y ofertas</a>
         <a routerLink="/servicios" routerLinkActive="activo">Mis servicios</a>

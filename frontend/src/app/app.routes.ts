@@ -28,6 +28,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/calificaciones/calificaciones').then((m) => m.Calificaciones),
   },
   {
+    path: 'comparar-trabajadores',
+    canActivate: [authGuard, rolGuard('cliente')],
+    loadComponent: () => import('./features/trabajadores/comparador-trabajadores').then((m) => m.ComparadorTrabajadores),
+  },
+  {
     path: 'espacio',
     redirectTo: 'solicitudes',
     pathMatch: 'full',

@@ -35,7 +35,7 @@ export class PanelController {
       '| `zonas` | administrador | Zonas y macrodistritos (id, nombre, tipo, zona padre, activa). |\n' +
       '| `profesionales` | administrador | Trabajadores con perfil: id y nombre (hasta 500). |\n' +
       '| `trabajador` | cualquier usuario | El perfil profesional propio: descripción, zona base, disponibilidad, verificación, categorías, zonas y franjas. |\n' +
-      '| `trabajadores` | cualquier usuario | Directorio de trabajadores aprobados y disponibles, sin pausa ni suspensión, sin incluir al propio usuario. |\n' +
+      '| `trabajadores` | cualquier usuario | Directorio de trabajadores aprobados y disponibles, sin pausa ni suspensión, sin incluir al propio usuario. Incluye descripción, zona, especialidades y reputación (promedio null y total cero cuando no hay calificaciones). |\n' +
       '| `servicios` | cliente o trabajador | Servicios propios según el rol activo, con precios acordados, propuestas de precio y pagos. |\n' +
       '| `cotizaciones` | cliente o trabajador | Cotizaciones propias según el rol activo. |\n' +
       '| `reclamos` | cualquiera | Administrador: todos. Cliente: los que presentó. Trabajador: los de sus servicios. |\n' +
