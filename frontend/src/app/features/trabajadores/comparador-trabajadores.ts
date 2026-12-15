@@ -68,10 +68,13 @@ import { Trabajador } from '../../core/services/proyecto-api.service';
                 <tr><th scope="row">Descripción profesional</th><td>{{ trabajadorA.descripcion?.trim() || 'Sin descripción disponible' }}</td><td>{{ trabajadorB.descripcion?.trim() || 'Sin descripción disponible' }}</td></tr>
                 <tr><th scope="row">Calificación promedio</th><td>{{ promedio(trabajadorA) }}</td><td>{{ promedio(trabajadorB) }}</td></tr>
                 <tr><th scope="row">Cantidad de calificaciones</th><td>{{ trabajadorA.reputacion_total }}</td><td>{{ trabajadorB.reputacion_total }}</td></tr>
+                <tr><th scope="row">Servicios finalizados</th><td>{{ trabajadorA.servicios_finalizados }}</td><td>{{ trabajadorB.servicios_finalizados }}</td></tr>
+                <tr><th scope="row">Reclamos registrados</th><td>{{ trabajadorA.reclamos_totales }}</td><td>{{ trabajadorB.reclamos_totales }}</td></tr>
+                <tr><th scope="row">Reclamos concluidos</th><td>{{ trabajadorA.reclamos_resueltos }}</td><td>{{ trabajadorB.reclamos_resueltos }}</td></tr>
               </tbody>
             </table>
           </div>
-          <p class="ayuda">Las calificaciones se calculan con valoraciones vigentes de servicios finalizados. “Sin calificaciones” significa que aún no hay valoraciones disponibles.</p>
+          <p class="ayuda">Las calificaciones incluyen valoraciones vigentes de servicios finalizados. Los reclamos muestran los casos registrados y cuántos concluyeron (resueltos o rechazados); un reclamo por sí solo no determina responsabilidad. Si no hay historial, los conteos aparecen en cero.</p>
         </section>
       } @else {
         <section class="tarjeta vacio" aria-live="polite">Selecciona dos trabajadores distintos para ver la comparación.</section>
