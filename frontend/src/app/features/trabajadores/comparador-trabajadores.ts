@@ -13,7 +13,7 @@ import { Trabajador } from '../../core/services/proyecto-api.service';
         <h1>Comparar trabajadores</h1>
         <p>Selecciona dos profesionales para revisar sus características en una misma vista.</p>
       </div>
-      <button class="btn-sec" type="button" [disabled]="ocupado()" (click)="realizar(cargar.bind(this), '')">Actualizar lista</button>
+      <button class="btn-comparador-accion" type="button" [disabled]="ocupado()" (click)="realizar(cargar.bind(this), '')">Actualizar lista</button>
     </header>
 
     <app-feedback [error]="error()" [mensaje]="mensaje()" [ocupado]="ocupado()" />
@@ -54,7 +54,7 @@ import { Trabajador } from '../../core/services/proyecto-api.service';
         <section class="tarjeta" aria-labelledby="titulo-comparacion">
           <div class="titulo-seccion">
             <div><p class="sobre-titulo">COMPARACIÓN LADO A LADO</p><h2 id="titulo-comparacion">Características principales</h2></div>
-            <button type="button" class="btn-sec" (click)="limpiar()">Cambiar selección</button>
+            <button type="button" class="btn-comparador-accion" (click)="limpiar()">Cambiar selección</button>
           </div>
           <div class="tabla-contenedor">
             <table class="tabla-comparacion">
@@ -81,6 +81,21 @@ import { Trabajador } from '../../core/services/proyecto-api.service';
       }
     }
   `,
+  styles: [`
+    :host .btn-comparador-accion {
+      display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
+      padding: .72rem 1.15rem; border: 2px solid #d94816; border-radius: 11px;
+      background: #d94816; color: #fff; font: inherit; font-weight: 750; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(146, 42, 12, .22); transition: background .18s ease, transform .18s ease, box-shadow .18s ease;
+    }
+    :host .btn-comparador-accion:hover { background: #ad3510; border-color: #ad3510; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(146, 42, 12, .3); }
+    :host .btn-comparador-accion:focus-visible { outline: 3px solid #ffb27c; outline-offset: 3px; }
+    :host .btn-comparador-accion:disabled { opacity: .58; cursor: not-allowed; transform: none; box-shadow: none; }
+    :host .tabla-comparacion td { min-width: 190px; vertical-align: top; }
+    :host .tabla-comparacion tbody tr:nth-child(even) { background: #fff8f0; }
+    :host .tabla-comparacion tbody th { min-width: 185px; }
+    :host .estado-aprobado { color: #236b39; font-weight: 750; }
+  `],
 })
 export class ComparadorTrabajadores extends Pantalla implements OnInit {
   trabajadores: Trabajador[] = [];
