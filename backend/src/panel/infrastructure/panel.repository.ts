@@ -42,6 +42,7 @@ WHERE ($2='cliente' AND s.id IN (
 ORDER BY c.id DESC LIMIT CASE WHEN $2='trabajador' THEN 100 END`,
   trabajadores: `SELECT p.usuario_id AS id,p.descripcion,p.zona_base_id,z.nombre AS zona,u.nombre_completo,
  p.disponible,p.estado_verificacion,r.promedio AS reputacion_promedio,r.total AS reputacion_total,
+ e.servicios_finalizados,e.reclamos_totales,e.reclamos_resueltos,
 COALESCE((SELECT json_agg(c.nombre) FROM trabajador_categorias tc JOIN categorias c ON c.id=tc.categoria_id WHERE tc.trabajador_id=p.usuario_id),'[]') AS especialidades
 FROM perfiles_trabajador p JOIN usuarios u ON u.id=p.usuario_id JOIN zonas z ON z.id=p.zona_base_id
 LEFT JOIN LATERAL (
@@ -49,6 +50,14 @@ LEFT JOIN LATERAL (
   FROM calificaciones_trabajador c
   WHERE c.trabajador_id=p.usuario_id AND c.retirada_en IS NULL
 ) r ON TRUE
+LEFT JOIN LATERAL (
+  SELECT COUNT(DISTINCT s.id) FILTER (WHERE s.estado='finalizado')::int AS servicios_finalizados,
+         COUNT(DISTINCT rc.id)::int AS reclamos_totales,
+         COUNT(DISTINCT rc.id) FILTER (WHERE rc.estado IN ('resuelto','rechazado'))::int AS reclamos_resueltos
+  FROM servicios s
+  LEFT JOIN reclamos rc ON rc.servicio_id=s.id
+  WHERE s.trabajador_id=p.usuario_id
+) e ON TRUE
 WHERE u.estado_cuenta='activa' AND p.estado_verificacion='aprobado' AND p.disponible AND p.usuario_id<>$1
 AND NOT EXISTS(SELECT 1 FROM pausas_disponibilidad WHERE trabajador_id=p.usuario_id AND reactivada_en IS NULL)
 AND NOT EXISTS(SELECT 1 FROM suspensiones_trabajador WHERE trabajador_id=p.usuario_id AND estado IN ('activa','programada') AND NOW() BETWEEN inicia_en AND termina_en)
