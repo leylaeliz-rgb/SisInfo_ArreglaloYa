@@ -1,8 +1,8 @@
 import { Adjuntos } from '../../shared/adjuntos';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Pantalla } from '../../shared/pantalla';
 import { Feedback } from '../../shared/feedback';
 import { Opcion, Solicitud, Trabajador, Oferta, Suspension } from '../../core/services/proyecto-api.service';
@@ -13,6 +13,7 @@ import { ComparadorCotizaciones } from './comparador-cotizaciones';
   templateUrl: './solicitudes.html',
 })
 export class SolicitudesPage extends Pantalla implements OnInit {
+  private readonly route = inject(ActivatedRoute);
   categorias: Opcion[] = [];
   zonas: Opcion[] = [];
   solicitudes: Solicitud[] = [];
@@ -35,7 +36,14 @@ export class SolicitudesPage extends Pantalla implements OnInit {
   requiereVisita = false;
   condiciones = '';
 
-  ngOnInit() { void this.realizar(() => this.cargar(), ''); }
+  ngOnInit() {
+    void this.realizar(async () => {
+      await this.cargar();
+      const trabajadorId = this.route.snapshot.queryParamMap.get('trabajador');
+      const trabajador = this.trabajadores.find(t => t.id === trabajadorId);
+      if (trabajador) this.enviarDirecta(trabajador);
+    }, '');
+  }
 
   async cargar() {
     const trabajador = this.auth.rolActivo() === 'trabajador';

@@ -43,6 +43,9 @@ export interface Solicitud {
 export interface Trabajador {
   id: string; nombre_completo: string; descripcion: string | null;
   zona_base_id: string; zona: string; especialidades: string[];
+  disponible: boolean; estado_verificacion: string;
+  reputacion_promedio: number | null; reputacion_total: number;
+  servicios_finalizados: number; reclamos_totales: number; reclamos_resueltos: number;
 }
 export interface Precio { id: string; tipo: string; estado: string; total: string; justificacion: string | null; }
 export interface Pago { id: string; tipo: string; estado: string; monto: string; metodo: string; }
