@@ -15,6 +15,9 @@ export class PerfilProfesional extends Pantalla implements OnInit {
   verificaciones: Verificacion[] = [];
   suspensiones: Suspension[] = [];
   progreso: ProgresoMeta | null = null;
+  periodoMeta = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/La_Paz', year: 'numeric', month: '2-digit',
+  }).format(new Date());
   metaNueva: number | null = null;
   editandoMeta = false;
   readonly meses = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -44,7 +47,7 @@ export class PerfilProfesional extends Pantalla implements OnInit {
       this.api.get<Profesional[]>('/panel/trabajador'),
       this.api.get<Verificacion[]>('/panel/verificaciones'), this.api.get<Suspension[]>('/panel/suspensiones'),
       this.api.get<AlertaDocumento[]>('/panel/alertas_documentos'),
-      this.api.get<ProgresoMeta>('/trabajadores/me/metas/progreso'),
+      this.cargarProgresoMeta(),
     ]);
     this.categorias = categorias;
     this.zonas = zonas;
@@ -59,6 +62,31 @@ export class PerfilProfesional extends Pantalla implements OnInit {
     this.cobertura = this.perfil?.zonas ?? [];
     this.franjas = this.perfil?.franjas ?? [];
   } 
+
+  cambiarPeriodoMeta(periodo: string) {
+    this.periodoMeta = periodo;
+    this.progreso = null;
+    this.editandoMeta = false;
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(periodo)) {
+      this.error.set('Selecciona un mes y año válidos.');
+      return;
+    }
+    const anio = Number(periodo.slice(0, 4));
+    if (anio < 2020 || anio > 2100) {
+      this.error.set('Selecciona un año entre 2020 y 2100.');
+      return;
+    }
+    void this.realizar(async () => {
+      this.progreso = await this.cargarProgresoMeta();
+    }, '');
+  }
+
+  private cargarProgresoMeta() {
+    const [anio, mes] = this.periodoMeta.split('-');
+    return this.api.get<ProgresoMeta>(
+      `/trabajadores/me/metas/progreso?anio=${anio}&mes=${Number(mes)}`,
+    );
+  }
 
   guardarPerfil() {
     void this.realizar(async () => {

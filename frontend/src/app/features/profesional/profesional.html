@@ -31,6 +31,10 @@
 @if (perfil) {
   <section class="tarjeta">
   <h2>Meta mensual de servicios</h2>
+  <label class="campo">Mes a consultar
+    <input type="month" name="periodoMeta" [ngModel]="periodoMeta"
+      (ngModelChange)="cambiarPeriodoMeta($event)" min="2020-01" max="2100-12" required>
+  </label>
   @if (progreso) {
     <p class="ayuda">
       {{ meses[progreso.mes - 1] }} {{ progreso.anio }} ·
@@ -48,7 +52,7 @@
         <button type="button" class="btn-sec" (click)="editarMeta()">Editar meta</button>
       }
     } @else if (!editandoMeta) {
-      <p class="vacio">Aún no tienes una meta para este mes.</p>
+      <p class="vacio">Sin meta</p>
       <button type="button" class="btn" (click)="editarMeta()">Crear meta</button>
     }
 
