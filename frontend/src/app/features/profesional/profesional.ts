@@ -2,7 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Pantalla } from '../../shared/pantalla';
 import { Feedback } from '../../shared/feedback';
-import { Opcion, Profesional, Verificacion, Suspension, Franja, AlertaDocumento } from '../../core/services/proyecto-api.service';
+import { Opcion, Profesional, Verificacion, Suspension, Franja, AlertaDocumento, ProgresoMeta } from '../../core/services/proyecto-api.service';
 
 @Component({
   imports: [FormsModule, Feedback],
@@ -14,6 +14,14 @@ export class PerfilProfesional extends Pantalla implements OnInit {
   perfil: Profesional | null = null;
   verificaciones: Verificacion[] = [];
   suspensiones: Suspension[] = [];
+  progreso: ProgresoMeta | null = null;
+  periodoMeta = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/La_Paz', year: 'numeric', month: '2-digit',
+  }).format(new Date());
+  metaNueva: number | null = null;
+  editandoMeta = false;
+  readonly meses = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
   descripcion = '';
   zona = '';
   especialidades: string[] = [];
@@ -34,11 +42,12 @@ export class PerfilProfesional extends Pantalla implements OnInit {
   ngOnInit() { void this.realizar(() => this.cargar(), ''); }
 
   async cargar() {
-    const [categorias, zonas, perfiles, verificaciones, suspensiones, alertas] = await Promise.all([
+    const [categorias, zonas, perfiles, verificaciones, suspensiones, alertas, progreso] = await Promise.all([
       this.api.get<Opcion[]>('/catalogos/categorias'), this.api.get<Opcion[]>('/catalogos/zonas'),
       this.api.get<Profesional[]>('/panel/trabajador'),
       this.api.get<Verificacion[]>('/panel/verificaciones'), this.api.get<Suspension[]>('/panel/suspensiones'),
       this.api.get<AlertaDocumento[]>('/panel/alertas_documentos'),
+      this.cargarProgresoMeta(),
     ]);
     this.categorias = categorias;
     this.zonas = zonas;
@@ -46,12 +55,38 @@ export class PerfilProfesional extends Pantalla implements OnInit {
     this.verificaciones = verificaciones;
     this.suspensiones = suspensiones;
     this.alertas = alertas;
+    this.progreso = progreso;
     this.descripcion = this.perfil?.descripcion ?? '';
     this.zona = this.perfil?.zona_base_id ?? '';
     this.especialidades = this.perfil?.categorias ?? [];
     this.cobertura = this.perfil?.zonas ?? [];
     this.franjas = this.perfil?.franjas ?? [];
   } 
+
+  cambiarPeriodoMeta(periodo: string) {
+    this.periodoMeta = periodo;
+    this.progreso = null;
+    this.editandoMeta = false;
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(periodo)) {
+      this.error.set('Selecciona un mes y año válidos.');
+      return;
+    }
+    const anio = Number(periodo.slice(0, 4));
+    if (anio < 2020 || anio > 2100) {
+      this.error.set('Selecciona un año entre 2020 y 2100.');
+      return;
+    }
+    void this.realizar(async () => {
+      this.progreso = await this.cargarProgresoMeta();
+    }, '');
+  }
+
+  private cargarProgresoMeta() {
+    const [anio, mes] = this.periodoMeta.split('-');
+    return this.api.get<ProgresoMeta>(
+      `/trabajadores/me/metas/progreso?anio=${anio}&mes=${Number(mes)}`,
+    );
+  }
 
   guardarPerfil() {
     void this.realizar(async () => {
@@ -75,6 +110,29 @@ export class PerfilProfesional extends Pantalla implements OnInit {
       await this.cargar();
     });
   }
+
+  editarMeta() {
+  this.metaNueva = this.progreso?.metaServicios ?? null;
+  this.editandoMeta = true;
+}
+
+anchoBarra(): number {
+  return Math.min(this.progreso?.porcentaje ?? 0, 100);
+}
+
+guardarMeta() {
+  const meta = this.metaNueva;
+  if (!this.progreso || meta === null || !Number.isInteger(meta) || meta < 1 || meta > 90) {
+    this.error.set('Indica una meta entera entre 1 y 90 servicios.');
+    return;
+  }
+  const { anio, mes } = this.progreso;
+  void this.realizar(async () => {
+    await this.api.enviar('PUT', '/trabajadores/me/metas', { anio, mes, metaServicios: meta });
+    this.editandoMeta = false;
+    await this.cargar();
+  }, 'Meta mensual guardada.');
+}
 
   pausar() {
     if (!confirm('Tu perfil dejará de recibir trabajos durante la pausa. ¿Continuar?')) return;

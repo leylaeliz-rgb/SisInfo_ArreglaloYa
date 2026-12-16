@@ -16,9 +16,16 @@ import { ConfiguracionTrabajadorService } from './services/configuracion.service
 
 import { PausasVencidasJob } from './infrastructure/reglas-programadas.job';
 
+
+import { MetasTrabajadorController } from './api/metas.controller';
+import { MetasTrabajadorTypeOrmRepository } from './infrastructure/metas.repository';
+import { MetasTrabajadorService } from './services/metas.service';
+
+// en providers: agrega estas dos entradas
+
 @Module({
   imports: [TypeOrmModule.forFeature([PerfilTrabajadorOrmEntity])],
-  controllers: [ConfiguracionTrabajadorController, OperacionesTrabajadoresController, TrabajadoresController],
+  controllers: [ConfiguracionTrabajadorController, OperacionesTrabajadoresController, TrabajadoresController, MetasTrabajadorController],
   providers: [
     PausasVencidasJob,
     ConfiguracionTrabajadorTypeOrmRepository,
@@ -39,6 +46,13 @@ import { PausasVencidasJob } from './infrastructure/reglas-programadas.job';
       inject: [PERFILES_TRABAJADOR],
       useFactory: (repositorio: PerfilesTrabajadorRepository) => new TrabajadoresService(repositorio),
     },
+        MetasTrabajadorTypeOrmRepository,
+    {
+      provide: MetasTrabajadorService,
+      inject: [MetasTrabajadorTypeOrmRepository],
+      useFactory: (repo: MetasTrabajadorTypeOrmRepository) => new MetasTrabajadorService(repo),
+    },
+
   ],
 })
 export class TrabajadoresModule {}
