@@ -3,8 +3,10 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Cuenta, Rol } from '../../core/models/auth.models';
 import { AuthService } from '../../core/services/auth.service';
+import { CategoriaPreferida, ProyectoApi } from '../../core/services/proyecto-api.service';
 import { UsuariosService } from '../../core/services/usuarios.service';
 import { mensajeError } from '../../core/utils/errores';
+import { HttpErrorResponse } from '@angular/common/http';
 
 @Component({
   selector: 'app-perfil',
@@ -29,6 +31,32 @@ import { mensajeError } from '../../core/utils/errores';
           <button class="btn" type="submit">Guardar nombre</button>
         </form>
       </section>
+
+      @if (c.roles.includes('cliente')) {
+        <section class="tarjeta">
+          <h2>Mis categorías preferidas</h2>
+          <p>Las tres categorías en las que más solicitudes has realizado.</p>
+
+          @if (cargandoCategorias()) {
+            <p>Cargando categorías preferidas…</p>
+          } @else if (categoriasPreferidas().length === 0) {
+            <p>Aún no tienes solicitudes registradas para mostrar tus categorías preferidas.</p>
+          } @else {
+            <div class="fila" style="gap: 1rem; flex-wrap: wrap;">
+              @for (cat of categoriasPreferidas(); track cat.categoria_id; let i = $index) {
+                <div style="border: 1px solid #ddd; border-radius: 8px; padding: 0.75rem 1rem; min-width: 180px;">
+                  <small>#{{ i + 1 }} más utilizada</small>
+                  <p style="margin: 0.25rem 0;"><b>{{ cat.nombre }}</b></p>
+                  <span>
+                    {{ cat.cantidad_solicitudes }}
+                    {{ cat.cantidad_solicitudes === 1 ? 'solicitud realizada' : 'solicitudes realizadas' }}
+                  </span>
+                </div>
+              }
+            </div>
+          }
+        </section>
+      }
 
       <section class="tarjeta">
         <h2>Mis roles</h2>
@@ -64,9 +92,12 @@ import { mensajeError } from '../../core/utils/errores';
 export class Perfil implements OnInit {
   auth = inject(AuthService);
   private usuarios = inject(UsuariosService);
+  private api = inject(ProyectoApi);
   private router = inject(Router);
 
   cuenta = signal<Cuenta | null>(null);
+  categoriasPreferidas = signal<CategoriaPreferida[]>([]);
+  cargandoCategorias = signal(false);
   nombre = '';
   mensaje = signal('');
   error = signal('');
@@ -85,12 +116,27 @@ export class Perfil implements OnInit {
         this.cuenta.set(c);
         this.nombre = c.nombreCompleto;
         this.cargando.set(false);
+        if (c.roles.includes('cliente')) {
+          void this.cargarCategoriasPreferidas();
+        }
       },
       error: (e) => {
         this.error.set(mensajeError(e));
         this.cargando.set(false);
       },
     });
+  }
+
+private async cargarCategoriasPreferidas() {
+    this.cargandoCategorias.set(true);
+    try {
+      const data = await this.api.get<CategoriaPreferida[]>('/solicitudes/me/categorias-preferidas');
+      this.categoriasPreferidas.set(data);
+    } catch (e) {
+      this.error.set(mensajeError(e as HttpErrorResponse));
+    } finally {
+      this.cargandoCategorias.set(false);
+    }
   }
 
   guardarNombre() {

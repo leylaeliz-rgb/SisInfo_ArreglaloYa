@@ -1,9 +1,21 @@
-import { SolicitudesRepository } from '../core/consulta.repository';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import type { CategoriaPreferida, SolicitudesRepository } from '../core/consulta.repository';
 
+@Injectable()
 export class ConsultarSolicitudesService {
-  constructor(private readonly repositorio: SolicitudesRepository) {}
+  constructor(
+    @Inject('SolicitudesRepository')
+    private readonly repo: SolicitudesRepository,
+  ) {}
 
   listar(usuarioId: string) {
-    return this.repositorio.listar(usuarioId);
+    return this.repo.listar(usuarioId);
+  }
+
+  async obtenerCategoriasPreferidas(usuarioId: string): Promise<CategoriaPreferida[]> {
+    if (!usuarioId || !/^\d+$/.test(String(usuarioId))) {
+      throw new BadRequestException('Identificador de cliente inválido.');
+    }
+    return this.repo.obtenerCategoriasPreferidas(usuarioId);
   }
 }
