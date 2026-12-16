@@ -40,6 +40,12 @@ export interface Solicitud {
   id: string; titulo: string; descripcion: string; estado?: string; categoria_id: string;
   zona_id: string; urgente: boolean;
 }
+export interface CategoriaPreferida {
+  categoria_id: string;
+  codigo: string;
+  nombre: string;
+  cantidad_solicitudes: number;
+}
 export interface Trabajador {
   id: string; nombre_completo: string; descripcion: string | null;
   zona_base_id: string; zona: string; especialidades: string[];
