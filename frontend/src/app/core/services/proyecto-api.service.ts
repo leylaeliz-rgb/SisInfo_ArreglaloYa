@@ -9,6 +9,16 @@ export interface Profesional {
   id: string; descripcion: string | null; zona_base_id: string; disponible: boolean;
   estado_verificacion: string; categorias: string[]; zonas: string[]; franjas: Franja[];
 }
+
+export interface ProgresoMeta {
+  anio: number;
+  mes: number;
+  metaServicios: number | null;
+  serviciosCompletados: number;
+  porcentaje: number | null;
+} // que forma tiene la respuesta del backend, este es el jason que devuelve
+//progreso en nest js, null son los casos sin meta
+
 export interface Documento {
   id: string;
   tipo: string;

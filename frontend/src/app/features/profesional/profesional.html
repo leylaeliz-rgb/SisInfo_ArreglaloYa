@@ -29,6 +29,40 @@
   </form>
 </section>
 @if (perfil) {
+  <section class="tarjeta">
+  <h2>Meta mensual de servicios</h2>
+  @if (progreso) {
+    <p class="ayuda">
+      {{ meses[progreso.mes - 1] }} {{ progreso.anio }} ·
+      Servicios finalizados: <strong>{{ progreso.serviciosCompletados }}</strong>
+    </p>
+
+    @if (progreso.metaServicios !== null) {
+      <div class="barra-progreso" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+           [attr.aria-valuenow]="progreso.porcentaje">
+        <div class="barra-progreso-relleno" [class.superada]="(progreso.porcentaje ?? 0) > 100"
+             [style.width.%]="anchoBarra()"></div>
+      </div>
+      <p><strong>{{ progreso.porcentaje }} %</strong> de tu meta de {{ progreso.metaServicios }} servicios</p>
+      @if (!editandoMeta) {
+        <button type="button" class="btn-sec" (click)="editarMeta()">Editar meta</button>
+      }
+    } @else if (!editandoMeta) {
+      <p class="vacio">Aún no tienes una meta para este mes.</p>
+      <button type="button" class="btn" (click)="editarMeta()">Crear meta</button>
+    }
+
+    @if (editandoMeta) {
+      <form class="formulario-en-linea" (ngSubmit)="guardarMeta()">
+        <label class="campo">Servicios a completar este mes (1 a 90)
+          <input type="number" name="metaNueva" [(ngModel)]="metaNueva" min="1" max="90" step="1" required>
+        </label>
+        <button class="btn">Guardar meta</button>
+        <button type="button" class="btn-sec" (click)="editandoMeta = false">Cancelar</button>
+      </form>
+    }
+  }
+</section>
 <div class="rejilla-formularios">
   <section class="tarjeta"><h2>Especialidades</h2>
     <label class="campo">Selecciona tus oficios<select multiple [(ngModel)]="especialidades" size="5">
