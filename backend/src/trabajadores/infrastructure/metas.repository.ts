@@ -12,7 +12,7 @@ export class MetasTrabajadorTypeOrmRepository implements MetasTrabajadorReposito
        SELECT usuario_id, $2::smallint, $3::smallint, $4::smallint
        FROM perfiles_trabajador WHERE usuario_id = $1
        ON CONFLICT (trabajador_id, anio, mes)
-       DO UPDATE SET meta_servicios = EXCLUDED.meta_servicios, actualizado_en = NOW() // editar cuando quiera
+       DO UPDATE SET meta_servicios = EXCLUDED.meta_servicios, actualizado_en = NOW()
        RETURNING meta_servicios`,
       [usuarioId, anio, mes, meta],
     );
