@@ -18,4 +18,10 @@ export class SolicitudesController {
   listar(@Req() solicitud: SolicitudAutenticada) {
     return this.consulta.listar(solicitud.user.sub);
   }
+  @Get('me/categorias-preferidas')
+  @ApiOperation({ summary: 'Obtener las tres categorías más utilizadas por el cliente autenticado' })
+  @ApiOkResponse({ description: 'Top 3 de categorías con su cantidad de solicitudes.' })
+  obtenerCategoriasPreferidas(@Req() solicitud: SolicitudAutenticada) {
+    return this.consulta.obtenerCategoriasPreferidas(solicitud.user.sub);
+  }
 }
