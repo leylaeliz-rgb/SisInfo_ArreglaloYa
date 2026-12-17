@@ -1,10 +1,29 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { OperacionesSolicitudesRepository, ResultadoSolicitudes } from '../core/operaciones.repository';
+import type {
+  OperacionesSolicitudesRepository,
+  ResultadoSolicitudes,
+  SolicitudParaRepetir, //define qué datos necesita el backend de la solicitud anterior para poder repetirla,
+} from '../core/operaciones.repository';
 
 @Injectable()
 export class OperacionesSolicitudesTypeOrmRepository implements OperacionesSolicitudesRepository {
   constructor(private readonly db: DataSource) {}
+
+    // Recupera los datos de la solicitud original si pertenece al cliente autenticado.
+    async buscarOrigenParaRepetir(usuarioId: string, solicitudId: string,)
+    :Promise<SolicitudParaRepetir | undefined> {
+    const [solicitud] = await this.db.query<SolicitudParaRepetir[]>(
+      `SELECT titulo, descripcion, categoria_id::text AS categoria_id,
+              zona_id::text AS zona_id, urgente, modalidad,
+              trabajador_destino_id::text AS trabajador_destino_id
+       FROM solicitudes_servicio
+       WHERE cliente_id = $1 AND id = $2`,
+      [usuarioId, solicitudId],
+    );
+
+    return solicitud;
+  }
 
   async publicar(usuarioId: string, categoriaId: string, zonaId: string, titulo: string, descripcion: string, urgente: boolean): Promise<ResultadoSolicitudes | undefined> {
     const [fila] = await this.db.query(
