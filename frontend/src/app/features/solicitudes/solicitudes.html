@@ -82,6 +82,19 @@
     <div class="fila">@if (!ofertasSolicitud.length) { <button class="btn-sec" (click)="editar(s)">Editar</button> }
       <button class="btn-peligro" (click)="cancelar(s)">Cancelar solicitud</button></div>
   }
+  
+    @if (auth.rolActivo() === 'cliente') {
+      <button
+      type="button"
+      class="btn"
+      style="--primario: #15803d; --primario-hover: #166534;"
+      [disabled]="ocupado()"
+      (click)="solicitarNuevamente(s)"
+    >
+      Solicitar nuevamente
+    </button>
+  }
+  
   <app-comparador-cotizaciones [ofertas]="ofertasSolicitud"
     [puedeElegir]="auth.rolActivo() === 'cliente' && abierta"
     [puedeOrdenar]="auth.rolActivo() === 'cliente'" (elegir)="contratar($event)" />

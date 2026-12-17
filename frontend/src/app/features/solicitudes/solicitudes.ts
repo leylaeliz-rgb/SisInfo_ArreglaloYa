@@ -94,6 +94,21 @@ export class SolicitudesPage extends Pantalla implements OnInit {
       await this.cargar();
     });
   }
+  
+  // soliciatr nuevamente un servicio 
+    solicitarNuevamente(s: Solicitud) {
+        const respuesta = confirm(
+      `¿Quieres volver a solicitar «${s.titulo}»?`
+    );
+
+    if (respuesta === false) {
+      return;
+    }
+    void this.realizar(async () => {
+      await this.api.enviar('POST', `/solicitudes/${s.id}/repetir`);
+      await this.cargar();
+    }, 'Nueva solicitud publicada.');
+  }
 
   cotizar() {
     const solicitud = this.seleccionada;

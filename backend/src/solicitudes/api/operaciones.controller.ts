@@ -74,6 +74,23 @@ export class OperacionesSolicitudesController {
     ));
   }
 
+  // Permite al cliente volver a publicar una solicitud de su historial.
+    @Post(':id/repetir')
+  @ApiOperation({ summary: 'Publicar nuevamente una solicitud propia' })
+  @ApiCreatedResponse({ description: 'Nueva solicitud publicada.' })
+  @ApiConflictResponse({ description: 'La solicitud no se pudo repetir.' })
+  solicitarNuevamente(
+    @Req() solicitud: SolicitudAutenticada,
+    @Param('id') solicitudId: string,
+  ) {
+    exigirRol(solicitud.user.rolActivo, 'cliente');
+
+    return resultado(this.operaciones.solicitarNuevamente(
+      solicitud.user.sub,
+      id(solicitudId),
+    ));
+  }
+
   @Patch(':id')
   @ApiOperation({
     summary: 'Editar una solicitud publicada',
